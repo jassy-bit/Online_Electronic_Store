@@ -1,5 +1,5 @@
 <?php
-
+/*
    cart.php  -  Shopping cart (add / update / remove / totals)
    Uses the existing `cart` table (customer_id, product_id, quantity)
    ========================================================= */

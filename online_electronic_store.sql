@@ -40,8 +40,6 @@ CREATE TABLE `admin_activity` (
 -- Dumping data for table `admin_activity`
 --
 
-INSERT INTO `admin_activity` (`id`, `admin_id`, `action`, `description`, `ip_address`, `created_at`) VALUES
-(2, 3, 'Login', 'Admin logged into ElectroDeals.', '127.0.0.1', '2026-09-29 15:09:40');
 
 -- --------------------------------------------------------
 
@@ -100,6 +98,12 @@ CREATE TABLE `orders` (
   `customer_id` int(10) UNSIGNED NOT NULL,
   `order_number` varchar(30) NOT NULL,
   `total_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `shipping_name` varchar(100) DEFAULT NULL,
+  `payment_method` varchar(30) DEFAULT NULL,
+  `payment_status` varchar(30) NOT NULL DEFAULT 'pending',
+  `transaction_uuid` varchar(100) DEFAULT NULL,
+  `transaction_code` varchar(100) DEFAULT NULL,
+  `stock_reserved` tinyint(1) NOT NULL DEFAULT 0,
   `shipping_address` varchar(255) NOT NULL,
   `phone` varchar(20) NOT NULL,
   `status` enum('pending','confirmed','processing','shipped','delivered','cancelled') NOT NULL DEFAULT 'pending',
@@ -137,6 +141,7 @@ CREATE TABLE `products` (
   `model_number` varchar(100) DEFAULT NULL,
   `description` text DEFAULT NULL,
   `price` decimal(12,2) NOT NULL,
+  `discount_percentage` decimal(5,2) NOT NULL DEFAULT 0.00,
   `stock` int(10) UNSIGNED NOT NULL DEFAULT 0,
   `image` varchar(255) DEFAULT NULL,
   `status` enum('active','inactive') NOT NULL DEFAULT 'active',
@@ -149,16 +154,16 @@ CREATE TABLE `products` (
 --
 
 INSERT INTO `products` (`id`, `supplier_id`, `category_id`, `name`, `brand`, `model_number`, `description`, `price`, `stock`, `image`, `status`, `created_at`, `updated_at`) VALUES
-(11, 1, 1, 'Sony WH-1000XM5 Wireless Headphones', 'Sony', 'WH1000XM5', 'Premium wireless noise cancelling headphones with high quality sound.', 39999.00, 15, 'Images/sony-wh1000xm5.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:30:30'),
-(12, 1, 2, 'Logitech MX Master 3S Mouse', 'Logitech', 'MX-MASTER-3S', 'Wireless ergonomic mouse suitable for office and professional use.', 12999.00, 20, 'Images/logitech-mx-master-3s.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:30:55'),
-(13, 1, 3, 'Dell Inspiron 15 Laptop', 'Dell', 'INSPIRON-15', 'Powerful laptop suitable for study, office work and daily tasks.', 85000.00, 10, 'Images/dell-inspiron-15.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:31:30'),
-(14, 2, 4, 'ASUS ROG Gaming Laptop', 'ASUS', 'ROG-STRIX-G16', 'High performance gaming laptop with powerful processor and graphics.', 175000.00, 8, 'assets/images/asus-rog-g16.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
-(15, 2, 5, 'Lenovo IdeaPad 5', 'Lenovo', 'IDEAPAD-5', 'Reliable laptop designed for students and everyday productivity.', 78000.00, 12, 'assets/images/lenovo-ideapad-5.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
-(16, 2, 6, 'Samsung Galaxy S25', 'Samsung', 'GALAXY-S25', 'Modern smartphone with advanced camera and high performance.', 125000.00, 10, 'assets/images/samsung-s25.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
-(17, 1, 7, 'Logitech G502 Gaming Mouse', 'Logitech', 'G502-HERO', 'Gaming mouse with programmable buttons and accurate tracking.', 8999.00, 25, 'Images/logitech-g502.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:35:26'),
-(18, 1, 8, 'Amazon Echo Dot', 'Amazon', 'ECHO-DOT-5', 'Compact smart speaker with voice assistant functionality.', 6999.00, 18, 'assets/images/echo-dot.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
-(19, 2, 9, 'Apple Watch Series 10', 'Apple', 'WATCH-S10', 'Smartwatch with fitness tracking and smart connectivity features.', 85000.00, 7, 'assets/images/apple-watch-10.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
-(20, 2, 10, 'Samsung Galaxy Tab S10', 'Samsung', 'GALAXY-TAB-S10', 'High performance tablet suitable for entertainment and productivity.', 95000.00, 9, 'assets/images/galaxy-tab-s10.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20');
+(11, 1, 1, 'Sony WH-1000XM5 Wireless Headphones', 'Sony', 'WH1000XM5', 'Premium wireless noise cancelling headphones with high quality sound.', 39999.00, 15, 'Images/products/wh1000xm5.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:30:30'),
+(12, 1, 2, 'Logitech MX Master 3S Mouse', 'Logitech', 'MX-MASTER-3S', 'Wireless ergonomic mouse suitable for office and professional use.', 12999.00, 20, 'Images/products/mx-master-3s.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:30:55'),
+(13, 1, 5, 'Dell Inspiron 15 Laptop', 'Dell', 'INSPIRON-15', 'Powerful laptop suitable for study, office work and daily tasks.', 85000.00, 10, 'Images/products/inspiron-15.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:31:30'),
+(14, 1, 4, 'ASUS ROG Gaming Laptop', 'ASUS', 'ROG-STRIX-G16', 'High performance gaming laptop with powerful processor and graphics.', 175000.00, 8, 'Images/products/rog-strix-g16.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
+(15, 1, 5, 'Lenovo IdeaPad 5', 'Lenovo', 'IDEAPAD-5', 'Reliable laptop designed for students and everyday productivity.', 78000.00, 12, 'Images/products/ideapad-5.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
+(16, 1, 6, 'Samsung Galaxy S25', 'Samsung', 'GALAXY-S25', 'Modern smartphone with advanced camera and high performance.', 125000.00, 10, 'Images/products/galaxy-s25.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
+(17, 1, 2, 'Logitech G502 Gaming Mouse', 'Logitech', 'G502-HERO', 'Gaming mouse with programmable buttons and accurate tracking.', 8999.00, 25, 'Images/products/g502-hero.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:35:26'),
+(18, 1, 8, 'Amazon Echo Dot', 'Amazon', 'ECHO-DOT-5', 'Compact smart speaker with voice assistant functionality.', 6999.00, 18, 'Images/products/echo-dot-5.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
+(19, 1, 9, 'Apple Watch Series 10', 'Apple', 'WATCH-S10', 'Smartwatch with fitness tracking and smart connectivity features.', 85000.00, 7, 'Images/products/watch-s10.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20'),
+(20, 1, 10, 'Samsung Galaxy Tab S10', 'Samsung', 'GALAXY-TAB-S10', 'High performance tablet suitable for entertainment and productivity.', 95000.00, 9, 'Images/products/galaxy-tab-s10.jpg', 'active', '2026-09-29 15:21:20', '2026-09-29 15:21:20');
 
 -- --------------------------------------------------------
 
@@ -186,7 +191,7 @@ CREATE TABLE `reviews` (
   `rating` tinyint(3) UNSIGNED NOT NULL,
   `review_text` text NOT NULL,
   `sentiment` enum('positive','negative','neutral') DEFAULT NULL,
-  `sentiment_score` decimal(6,4) DEFAULT NULL,
+  `sentiment_score` decimal(10,4) DEFAULT NULL,
   `status` enum('pending','approved','rejected') NOT NULL DEFAULT 'pending',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
@@ -200,6 +205,7 @@ CREATE TABLE `reviews` (
 
 CREATE TABLE `sales` (
   `id` int(10) UNSIGNED NOT NULL,
+  `order_id` int(10) UNSIGNED DEFAULT NULL,
   `product_id` int(10) UNSIGNED NOT NULL,
   `quantity` int(10) UNSIGNED NOT NULL,
   `sale_amount` decimal(12,2) NOT NULL,
@@ -231,7 +237,7 @@ CREATE TABLE `suppliers` (
 --
 
 INSERT INTO `suppliers` (`id`, `user_id`, `company_name`, `contact_person`, `phone`, `email`, `address`, `status`, `created_at`, `updated_at`) VALUES
-(1, 2, 'ElectroDeals Supplier', 'Supplier', '9855056039', 'supplier112@gmail.com', 'Kathmandu', 'active', '2026-09-29 14:48:06', '2026-09-29 14:48:06');
+(1, 2, 'ElectroDeals Demo Supplier', 'Sample Supplier', '0000000000', 'supplier@example.test', 'Kathmandu', 'active', NOW(), NOW());
 
 -- --------------------------------------------------------
 
@@ -247,7 +253,7 @@ CREATE TABLE `users` (
   `phone` varchar(20) DEFAULT NULL,
   `address` varchar(255) DEFAULT NULL,
   `role` enum('admin','supplier','customer') NOT NULL DEFAULT 'customer',
-  `status` enum('active','inactive','blocked') NOT NULL DEFAULT 'active',
+  `status` enum('active','inactive','blocked','pending','rejected') NOT NULL DEFAULT 'active',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -256,10 +262,8 @@ CREATE TABLE `users` (
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id`, `name`, `email`, `password`, `phone`, `address`, `role`, `status`, `created_at`, `updated_at`) VALUES
-(1, 'Jasmine Bhagat', 'jasminebhagat111@gmail.com', '$2y$10$e2orZxzoD7HgRLakG8bZk.dh5F8FTvrJtreubz2WDixyplb12vHnq', '9814234729', 'Bharatpur', 'customer', 'active', '2026-09-29 13:32:24', '2026-09-29 13:32:24'),
-(2, 'Supplier', 'supplier112@gmail.com', '$2y$10$QACIX/ef4YtzxEOegkMpkO.tvnj/NPk8/nMN/Vh6K48JmFXF1CiRO', '9855056039', 'Kathmandu', 'supplier', 'active', '2026-09-29 13:44:12', '2026-09-29 14:46:47'),
-(3, 'Admin', 'admin111@gmail.com', '$2y$10$B21DcS.WTkNboz9slxYhEezklTSy.Z4ycvZ2IH1c3/g9fjnlhKItm', '9819255700', 'Hetauda', 'admin', 'active', '2026-09-29 14:49:51', '2026-09-29 14:51:15');
+INSERT INTO `users` (`id`, `name`, `email`, `password`, `role`, `status`) VALUES
+(2, 'Sample Supplier', 'supplier@example.test', 'login-disabled', 'supplier', 'active');
 
 --
 -- Indexes for dumped tables
@@ -295,6 +299,7 @@ ALTER TABLE `categories`
 ALTER TABLE `orders`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `order_number` (`order_number`),
+  ADD UNIQUE KEY `transaction_uuid` (`transaction_uuid`),
   ADD KEY `idx_order_customer` (`customer_id`),
   ADD KEY `idx_order_status` (`status`),
   ADD KEY `idx_order_date` (`created_at`);
@@ -339,6 +344,7 @@ ALTER TABLE `reviews`
 -- Indexes for table `sales`
 --
 ALTER TABLE `sales`
+  ADD UNIQUE KEY `uq_sales_order_product` (`order_id`,`product_id`),
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_sales_product` (`product_id`),
   ADD KEY `idx_sales_date` (`sale_date`);
@@ -485,7 +491,8 @@ ALTER TABLE `reviews`
 -- Constraints for table `sales`
 --
 ALTER TABLE `sales`
-  ADD CONSTRAINT `fk_sale_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`);
+  ADD CONSTRAINT `fk_sale_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`),
+  ADD CONSTRAINT `fk_sale_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `suppliers`
@@ -497,3 +504,32 @@ COMMIT;
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+
+-- Additional categories and illustrative products for the local storefront demo.
+INSERT INTO categories (name, description, status)
+SELECT 'Home Appliances', 'Kitchen appliances and countertop essentials.', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Home Appliances');
+
+INSERT INTO products (supplier_id, category_id, name, brand, model_number, description, price, stock, image, status)
+SELECT s.id, c.id, sample.name, 'ElectroDeals Demo', sample.model, sample.description,
+       sample.price, sample.stock, sample.image, 'active'
+FROM (
+    SELECT 'Home Appliances' AS category, 'Kitchen Essentials Set' AS name, 'ED-DEMO-KITCHEN' AS model,
+           'Sample listing with an air fryer, electric kettle and blender.' AS description,
+           15999.00 AS price, 8 AS stock, 'Images/home-appliances.png' AS image
+    UNION ALL
+    SELECT 'Accessories', 'USB-C Travel Charging Kit', 'ED-DEMO-CHARGE',
+           'Sample listing with a USB-C wall charger, braided cable and pocket power bank.',
+           2999.00, 20, 'Images/charging-kit.png'
+    UNION ALL
+    SELECT 'Peripherals', 'Keyboard, Mouse and Webcam Set', 'ED-DEMO-DESK',
+           'Sample listing with a compact keyboard, wireless mouse and webcam.',
+           4499.00, 12, 'Images/peripherals.png'
+    UNION ALL
+    SELECT 'Smart Home', 'Smart Home Starter Set', 'ED-DEMO-SMART',
+           'Sample listing with a smart speaker, smart plug and indoor camera.',
+           7999.00, 10, 'Images/smart-home.png'
+) sample
+JOIN categories c ON c.name = sample.category AND c.status = 'active'
+JOIN suppliers s ON s.id = (SELECT MIN(id) FROM suppliers WHERE status = 'active')
+WHERE NOT EXISTS (SELECT 1 FROM products p WHERE p.model_number = sample.model);

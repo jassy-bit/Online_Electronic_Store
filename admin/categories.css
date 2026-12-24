@@ -15,19 +15,11 @@ body {
     color: #222;
 }
 
-/* Main Content */
-
-.admin-main {
-    margin-left: 250px;
-    min-height: 100vh;
-    padding: 25px;
-    transition: 0.3s ease;
-}
-
 .category-content {
     max-width: 1400px;
     margin: 0 auto;
-    padding: 20px 5px;
+    width: 100%;
+    padding: 24px;
 }
 
 /* Page Heading */
@@ -307,20 +299,9 @@ body {
 
 /* Responsive Design */
 
-@media (max-width: 992px) {
-    .admin-main {
-        margin-left: 0;
-        padding: 20px;
-    }
-}
-
 @media (max-width: 650px) {
-    .admin-main {
-        padding: 15px;
-    }
-
     .category-content {
-        padding: 15px 0;
+        padding: 15px;
     }
 
     .category-content > div:first-child h2 {

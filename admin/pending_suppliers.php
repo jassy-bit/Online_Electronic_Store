@@ -1,4 +1,3 @@
-
 <?php
 /*
 |--------------------------------------------------------------------------
@@ -6,94 +5,48 @@
 |--------------------------------------------------------------------------
 */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-require_once "../auth.php";
-require_once "../database.php";
-require_once "admin_functions.php";
-
-// Admin access only
-require_login();
-
-if (($_SESSION["role"] ?? "") !== "admin") {
-    header("Location: ../index.php");
-    exit;
-}
+require_once "admin_auth.php";
 
 $success = "";
 $error = "";
 
-// CSRF protection
-if (empty($_SESSION["csrf_token"])) {
-    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
-}
-
-// Handle approval and rejection
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 
-    $token = $_POST["csrf_token"] ?? "";
-
-    if (!hash_equals($_SESSION["csrf_token"], $token)) {
-
-        $error = "Invalid request. Please try again.";
-
+    $supplierId = filter_input(INPUT_POST, 'supplier_id', FILTER_VALIDATE_INT);
+    $action = $_POST['action'] ?? '';
+    if (!$supplierId || !in_array($action, ['approve', 'reject'], true)) {
+        $error = 'Invalid supplier request.';
     } else {
+        $status = $action === 'approve' ? 'active' : 'rejected';
+        try {
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare("UPDATE users SET status = ? WHERE id = ? AND role = 'supplier' AND status = 'pending'");
+            $stmt->execute([$status, $supplierId]);
 
-        $supplier_id = filter_input(
-            INPUT_POST,
-            "supplier_id",
-            FILTER_VALIDATE_INT
-        );
-
-        $action = $_POST["action"] ?? "";
-
-        if (
-            !$supplier_id ||
-            !in_array($action, ["approve", "reject"], true)
-        ) {
-
-            $error = "Invalid supplier request.";
-
-        } else {
-
-            $new_status = ($action === "approve")
-                ? "active"
-                : "rejected";
-
-            try {
-
-                $stmt = $pdo->prepare("
-                    UPDATE users
-                    SET status = :status
-                    WHERE id = :id
-                    AND role = 'supplier'
-                    AND status = 'pending'
+            if (!$stmt->rowCount()) {
+                $error = 'Supplier not found or already processed.';
+            } elseif ($action === 'approve') {
+                $profile = $pdo->prepare("
+                    INSERT INTO suppliers (user_id, company_name, contact_person, phone, email, address)
+                    SELECT id, name, name, COALESCE(phone, ''), email, address
+                    FROM users WHERE id = ?
+                    ON DUPLICATE KEY UPDATE status = 'active'
                 ");
-
-                $stmt->execute([
-                    ":status" => $new_status,
-                    ":id" => $supplier_id
-                ]);
-
-                if ($stmt->rowCount() > 0) {
-
-                    $success = ($action === "approve")
-                        ? "Supplier approved successfully!"
-                        : "Supplier application rejected.";
-
-                } else {
-
-                    $error = "Supplier not found or already processed.";
-
-                }
-
-            } catch (PDOException $e) {
-
-                $error = "Unable to update supplier status.";
-
+                $profile->execute([$supplierId]);
+                log_admin_activity($pdo, 'Approve Supplier', 'Approved supplier account #' . $supplierId);
+                $success = 'Supplier approved successfully!';
+            } else {
+                log_admin_activity($pdo, 'Reject Supplier', 'Rejected supplier account #' . $supplierId);
+                $success = 'Supplier application rejected.';
             }
+            $pdo->commit();
+        } catch (PDOException $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log($exception->getMessage());
+            $error = 'Unable to update supplier status.';
         }
     }
 }
@@ -263,8 +216,9 @@ try {
     <?php require_once "sidebar.php"; ?>
 
     <main class="admin-main">
+        <?php include "header.php"; ?>
 
-        <div class="pending-container"></div>
+        <div class="pending-container">
 
     <h2>Pending Supplier Approvals</h2>
 

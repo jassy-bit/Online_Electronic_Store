@@ -8,6 +8,8 @@
 }
 
 .orders-content {
+    width: 100%;
+    min-width: 0;
     padding: 25px;
     max-width: 1500px;
     margin: auto;
@@ -466,3 +468,7 @@
         align-items: flex-start;
     }
 }
+
+.status-form{display:flex;align-items:center;gap:6px}
+.status-form button{border:0;cursor:pointer}
+.order-payment-note{display:block;color:#536174;font-size:12px}

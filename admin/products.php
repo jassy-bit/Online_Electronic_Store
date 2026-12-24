@@ -77,15 +77,6 @@ function upload_product_image($file, $oldImage = "") {
         throw new Exception("Unable to save product image.");
     }
 
-    /* Remove previous image after successful replacement */
-    if ($oldImage !== "") {
-        $oldPath = "../" . ltrim($oldImage, "/");
-
-        if (is_file($oldPath)) {
-            unlink($oldPath);
-        }
-    }
-
     return "uploads/products/" . $fileName;
 }
 
@@ -94,6 +85,7 @@ function upload_product_image($file, $oldImage = "") {
 ------------------------------------------------------- */
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 
     if (
         !isset($_POST["csrf_token"]) ||
@@ -118,6 +110,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $supplierId = (int)($_POST["supplier_id"] ?? 0);
             $price = filter_var($_POST["price"] ?? "", FILTER_VALIDATE_FLOAT);
             $stock = filter_var($_POST["stock"] ?? "", FILTER_VALIDATE_INT);
+            $discount = filter_var($_POST["discount_percentage"] ?? 0, FILTER_VALIDATE_FLOAT);
+            if ($discount === false || $discount < 0 || $discount > 100) {
+                throw new Exception("Discount must be between 0 and 100 percent.");
+            }
 
             if (
                 $name === "" ||
@@ -162,9 +158,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 INSERT INTO products
                     (supplier_id, category_id, name, brand,
                      model_number, description, price, stock,
-                     image, status)
+                     discount_percentage, image, status)
                 VALUES
-                    (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
             ");
 
             $stmt->execute([
@@ -176,6 +172,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $description,
                 $price,
                 $stock,
+                $discount,
                 $image
             ]);
 
@@ -203,6 +200,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $supplierId = (int)($_POST["supplier_id"] ?? 0);
             $price = filter_var($_POST["price"] ?? "", FILTER_VALIDATE_FLOAT);
             $stock = filter_var($_POST["stock"] ?? "", FILTER_VALIDATE_INT);
+            $discount = filter_var($_POST["discount_percentage"] ?? 0, FILTER_VALIDATE_FLOAT);
+            if ($discount === false || $discount < 0 || $discount > 100) {
+                throw new Exception("Discount must be between 0 and 100 percent.");
+            }
 
             if (
                 $id <= 0 ||
@@ -265,6 +266,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     description = ?,
                     price = ?,
                     stock = ?,
+                    discount_percentage = ?,
                     image = ?
                 WHERE id = ?
             ");
@@ -278,6 +280,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $description,
                 $price,
                 $stock,
+                $discount,
                 $image,
                 $id
             ]);
@@ -488,9 +491,12 @@ if ($selectedId > 0) {
 }
 
 /* Page layout */
+$adminTitle = 'Products';
 include "top.php";
-include "header.php";
 ?>
+<link rel="stylesheet" href="products.css">
+<?php include "header.php"; ?>
+<div class="dashboard-content admin-products">
 
 <div class="page-intro">
     <div>
@@ -574,32 +580,32 @@ include "header.php";
             <div class="customer-form-grid">
 
                 <div class="form-group">
-                    <label>Product Name *</label>
-                    <input type="text" name="name"
+                    <label for="product-name">Product Name *</label>
+                    <input type="text" name="name" id="product-name"
                            maxlength="150" required
                            value="<?= admin_e($formProduct["name"] ?? "") ?>"
                            placeholder="Enter product name">
                 </div>
 
                 <div class="form-group">
-                    <label>Brand *</label>
-                    <input type="text" name="brand"
+                    <label for="product-brand">Brand *</label>
+                    <input type="text" name="brand" id="product-brand"
                            maxlength="100" required
                            value="<?= admin_e($formProduct["brand"] ?? "") ?>"
                            placeholder="Enter brand">
                 </div>
 
                 <div class="form-group">
-                    <label>Model Number</label>
-                    <input type="text" name="model_number"
+                    <label for="product-model_number">Model Number</label>
+                    <input type="text" name="model_number" id="product-model_number"
                            maxlength="100"
                            value="<?= admin_e($formProduct["model_number"] ?? "") ?>"
                            placeholder="Enter model number">
                 </div>
 
                 <div class="form-group">
-                    <label>Category *</label>
-                    <select name="category_id" required>
+                    <label for="product-category_id">Category *</label>
+                    <select name="category_id" id="product-category_id" required>
                         <option value="">Select Category</option>
 
                         <?php foreach ($categories as $category): ?>
@@ -612,8 +618,8 @@ include "header.php";
                 </div>
 
                 <div class="form-group">
-                    <label>Supplier *</label>
-                    <select name="supplier_id" required>
+                    <label for="product-supplier_id">Supplier *</label>
+                    <select name="supplier_id" id="product-supplier_id" required>
                         <option value="">Select Supplier</option>
 
                         <?php foreach ($suppliers as $supplier): ?>
@@ -626,24 +632,31 @@ include "header.php";
                 </div>
 
                 <div class="form-group">
-                    <label>Price (Rs.) *</label>
-                    <input type="number" name="price"
+                    <label for="product-price">Price (Rs.) *</label>
+                    <input type="number" name="price" id="product-price"
                            min="0" step="0.01" required
                            value="<?= admin_e($formProduct["price"] ?? "") ?>"
                            placeholder="Enter price">
                 </div>
 
                 <div class="form-group">
-                    <label>Stock Quantity *</label>
-                    <input type="number" name="stock"
+                    <label for="discount-percentage">Discount (%)</label>
+                    <input type="number" name="discount_percentage" id="discount-percentage"
+                           min="0" max="100" step="0.01"
+                           value="<?= admin_e($formProduct["discount_percentage"] ?? 0) ?>">
+                </div>
+
+                <div class="form-group">
+                    <label for="product-stock">Stock Quantity *</label>
+                    <input type="number" name="stock" id="product-stock"
                            min="0" step="1" required
                            value="<?= admin_e($formProduct["stock"] ?? "") ?>"
                            placeholder="Enter stock quantity">
                 </div>
 
                 <div class="form-group">
-                    <label>Product Image <?= $isEdit ? "" : "*" ?></label>
-                    <input type="file" name="image"
+                    <label for="product-image">Product Image <?= $isEdit ? "" : "*" ?></label>
+                    <input type="file" name="image" id="product-image"
                            accept="image/jpeg,image/png,image/webp"
                            <?= $isEdit ? "" : "required" ?>>
 
@@ -659,8 +672,8 @@ include "header.php";
                 </div>
 
                 <div class="form-group product-full-width">
-                    <label>Description</label>
-                    <textarea name="description" rows="5"
+                    <label for="product-description">Description</label>
+                    <textarea name="description" id="product-description" rows="5"
                               maxlength="5000"
                               placeholder="Enter product description"><?= admin_e($formProduct["description"] ?? "") ?></textarea>
                 </div>
@@ -780,13 +793,13 @@ include "header.php";
     <!-- SEARCH AND FILTER -->
     <section class="panel">
 
-        <form method="GET" action="products.php" class="customer-filter">
+        <form method="GET" action="products.php" class="products-filters">
 
             <input type="text" name="search"
                    value="<?= admin_e($search) ?>"
-                   placeholder="Search product, brand, model or supplier...">
+                   placeholder="Search product, brand, model or supplier..." aria-label="Search products">
 
-            <select name="category">
+            <select name="category" aria-label="Filter by category">
                 <option value="">All Categories</option>
 
                 <?php foreach ($categories as $category): ?>
@@ -797,7 +810,7 @@ include "header.php";
                 <?php endforeach; ?>
             </select>
 
-            <select name="status">
+            <select name="status" aria-label="Filter by status">
                 <option value="">All Status</option>
                 <option value="active" <?= $statusFilter === "active" ? "selected" : "" ?>>
                     Active
@@ -821,9 +834,9 @@ include "header.php";
         </div>
 
         <!-- PRODUCT TABLE -->
-        <div class="table-responsive">
+        <div class="table-responsive products-table-scroll" tabindex="0" role="region" aria-label="Product catalogue">
 
-            <table class="customer-table">
+            <table class="admin-table products-table">
 
                 <thead>
                     <tr>
@@ -865,7 +878,7 @@ include "header.php";
                                             <small>
                                                 <?= admin_e($product["brand"]) ?>
                                                 <?php if (!empty($product["model_number"])): ?>
-                                                    · <?= admin_e($product["model_number"]) ?>
+                                                    &middot; <?= admin_e($product["model_number"]) ?>
                                                 <?php endif; ?>
                                             </small>
                                         </div>
@@ -892,7 +905,7 @@ include "header.php";
                                 </td>
 
                                 <td>
-                                    <div class="customer-actions">
+                                    <div class="products-actions">
 
                                         <a href="products.php?view=<?= (int)$product["id"] ?>"
                                            class="product-action view">
@@ -982,4 +995,5 @@ include "header.php";
 
 <?php endif; ?>
 
+</div>
 <?php include "footer.php"; ?>

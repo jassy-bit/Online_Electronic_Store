@@ -192,6 +192,7 @@ require_once "header.php";
     <?php endforeach; ?>
 
     <form method="POST" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
 
         <div class="form-grid">
 

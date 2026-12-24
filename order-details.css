@@ -324,6 +324,66 @@ body {
     background: var(--orange-dark);
 }
 
+#purchased-products { scroll-margin-top: 120px; }
+
+.order-review {
+    grid-column: 1 / -1;
+    min-width: 0;
+    scroll-margin-top: 120px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff7ed;
+    color: #763405;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.order-review summary {
+    cursor: pointer;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.order-review form {
+    display: grid;
+    gap: 8px;
+    max-width: 540px;
+    margin-top: 12px;
+}
+
+.order-review label { color: #253244; font-weight: 700; }
+
+.order-review :is(select, textarea, button) {
+    min-width: 0;
+    font: inherit;
+    padding: 9px 12px;
+    border: 1px solid #aeb8c3;
+    border-radius: 6px;
+    background: #fff;
+    color: #253244;
+}
+
+.order-review textarea { width: 100%; resize: vertical; }
+
+.order-review button {
+    justify-self: start;
+    border-color: #a7460c;
+    background: #a7460c;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.order-review button:hover { background: #863507; }
+
+.order-review :is(summary, select, textarea, button):focus-visible {
+    outline: 2px solid #205bc0;
+    outline-offset: 2px;
+}
+
+.order-review-error { color: #a32929; margin: 8px 0; overflow-wrap: anywhere; }
+
 /* Responsive */
 
 @media (max-width: 750px) {
@@ -388,4 +448,29 @@ body {
         text-align: center;
         box-sizing: border-box;
     }
+}
+
+.delivery-progress {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    margin: 20px 0;
+    list-style: none;
+}
+.delivery-progress li {
+    flex: 1 1 95px;
+    border-top: 4px solid var(--border);
+    padding: 9px 0;
+    font-size: 14px;
+}
+.delivery-progress .reached { border-color: var(--green); color: #11663b; }
+.delivery-progress [aria-current] { font-weight: bold; }
+.cancel-order {
+    margin-bottom: 18px;
+}
+
+.cancel-order button {
+    cursor: pointer;
 }

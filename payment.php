@@ -1,30 +1,14 @@
 <?php
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once "auth.php";
 require_once "database.php";
+require_once "esewa.php";
 
-require_login();
+require_account("customer");
 
 $uid = (int)$_SESSION["user_id"];
 
 $orderId = filter_input(INPUT_GET, "order_id", FILTER_VALIDATE_INT);
-
-/*
-|--------------------------------------------------------------------------
-| ESEWA TEST CONFIGURATION
-|--------------------------------------------------------------------------
-*/
-
-$productCode = "EPAYTEST";
-
-/* Correct UAT secret key: no extra parenthesis */
-$secretKey = "8gBm/:&EnhH.1/q";
-
-$esewaURL = "https://rc-epay.esewa.com.np/api/epay/main/v2/form";
 
 /*
 |--------------------------------------------------------------------------
@@ -48,6 +32,7 @@ $stmt = $pdo->prepare("
     WHERE id = ?
       AND customer_id = ?
       AND payment_status = 'pending'
+      AND status <> 'cancelled'
       AND payment_method = 'esewa'
     LIMIT 1
 ");
@@ -105,16 +90,9 @@ $signedFieldNames = "total_amount,transaction_uuid,product_code";
 $message =
     "total_amount=" . $totalAmount .
     ",transaction_uuid=" . $transactionUUID .
-    ",product_code=" . $productCode;
+    ",product_code=" . ESEWA_PRODUCT_CODE;
 
-$signature = base64_encode(
-    hash_hmac(
-        "sha256",
-        $message,
-        $secretKey,
-        true
-    )
-);
+$signature = esewa_signature($message);
 
 /*
 |--------------------------------------------------------------------------
@@ -124,7 +102,7 @@ $signature = base64_encode(
 |--------------------------------------------------------------------------
 */
 
-$baseURL = "http://localhost/online_electronic_store";
+$baseURL = rtrim(getenv("STORE_BASE_URL") ?: "http://localhost" . dirname($_SERVER["SCRIPT_NAME"]), "/");
 
 $successURL = $baseURL . "/payment_success.php";
 
@@ -151,6 +129,8 @@ $failureURL = $baseURL . "/payment_failure.php?order_id=" . $orderId;
 
 <body class="payment-page">
 
+<?php require_once __DIR__ . "/navbar.php"; ?>
+
 <main class="payment-container">
 
     <div class="payment-card">
@@ -169,7 +149,7 @@ $failureURL = $baseURL . "/payment_failure.php?order_id=" . $orderId;
         <p>Payment Method: eSewa</p>
 
         <form
-            action="<?= htmlspecialchars($esewaURL, ENT_QUOTES, "UTF-8") ?>"
+            action="<?= htmlspecialchars(ESEWA_FORM_URL, ENT_QUOTES, "UTF-8") ?>"
             method="POST"
         >
 
@@ -205,7 +185,7 @@ $failureURL = $baseURL . "/payment_failure.php?order_id=" . $orderId;
             <input
                 type="hidden"
                 name="product_code"
-                value="<?= htmlspecialchars($productCode, ENT_QUOTES, "UTF-8") ?>"
+                value="<?= htmlspecialchars(ESEWA_PRODUCT_CODE, ENT_QUOTES, "UTF-8") ?>"
             >
 
             <!-- Service charge -->

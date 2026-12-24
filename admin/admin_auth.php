@@ -1,20 +1,9 @@
 
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
+require_once __DIR__ . "/../auth.php";
 require_once __DIR__ . "/../database.php";
 
-if (!isset($_SESSION["user_id"])) {
-    header("Location: ../login.php");
-    exit;
-}
-
-if (($_SESSION["role"] ?? "") !== "admin") {
-    header("Location: ../index.php");
-    exit;
-}
+require_account("admin", "../");
 
 function admin_e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");

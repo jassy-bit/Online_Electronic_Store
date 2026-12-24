@@ -6,14 +6,12 @@
 |--------------------------------------------------------------------------
 */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once "auth.php";
 require_once "database.php";
+require_once "shop_functions.php";
+require_once "reviews.php";
 
-require_login();
+require_account("customer");
 
 // Only customers can view their orders
 if (($_SESSION["role"] ?? "") !== "customer") {
@@ -41,7 +39,11 @@ $stmt = $pdo->prepare("
         id,
         order_number,
         total_amount,
+        shipping_name,
         shipping_address,
+        payment_method,
+        payment_status,
+        transaction_code,
         phone,
         status,
         created_at
@@ -69,6 +71,68 @@ if (!$order) {
     exit;
 }
 
+$steps = ['pending' => 'Placed', 'confirmed' => 'Confirmed', 'processing' => 'Processing',
+          'shipped' => 'Shipped', 'delivered' => 'Delivered'];
+
+$reviewProductId = filter_input(INPUT_GET, 'review_product', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+$reviewRating = 0;
+$reviewComment = '';
+$reviewError = null;
+$reviewSavedFor = $_SESSION['review_saved_for'] ?? null;
+unset($_SESSION['review_saved_for']);
+$cancellationError = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel_order') {
+    check_csrf();
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare('SELECT status, payment_method, payment_status, transaction_code, stock_reserved FROM orders WHERE id = ? AND customer_id = ? FOR UPDATE');
+        $stmt->execute([$orderId, $uid]);
+        $current = $stmt->fetch();
+        if (!$current) {
+            throw new RuntimeException('Order not found.');
+        }
+        if ($current['status'] !== 'cancelled') {
+            cancel_cod_order($pdo, $orderId, $current);
+        }
+        $pdo->commit();
+        $_SESSION['order_message'] = 'Your order was cancelled.';
+        header("Location: order_details.php?order_id=$orderId", true, 303);
+        exit;
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        if ($exception instanceof PDOException) {
+            error_log($exception->getMessage());
+            $cancellationError = 'Unable to cancel the order. Please try again.';
+        } else {
+            $cancellationError = $exception->getMessage();
+        }
+        http_response_code(409);
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $reviewProductId = filter_input(INPUT_POST, 'product_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+    $reviewRating = filter_input(INPUT_POST, 'rating', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 5]]) ?: 0;
+    $reviewComment = trim((string)filter_input(INPUT_POST, 'review_text'));
+    if (strlen($reviewComment) > 4000 || preg_match('//u', $reviewComment) !== 1) {
+        $reviewComment = '';
+    }
+
+    if (!$reviewProductId || !$reviewRating || preg_match('/\A.{1,1000}\z/us', $reviewComment) !== 1) {
+        $reviewError = 'Choose a rating from 1 to 5 and write a review of up to 1,000 characters.';
+    } else {
+        $reviewError = submit_product_review($pdo, $uid, $orderId, $reviewProductId, $reviewRating, $reviewComment);
+    }
+
+    if ($reviewError === null) {
+        $_SESSION['review_saved_for'] = ['order' => $orderId, 'product' => $reviewProductId];
+        header("Location: order_details.php?order_id=$orderId#review-$reviewProductId", true, 303);
+        exit;
+    }
+    http_response_code(422);
+}
+
 // Fetch products included in this order
 $stmt = $pdo->prepare("
     SELECT
@@ -79,7 +143,12 @@ $stmt = $pdo->prepare("
         oi.subtotal,
         p.name AS product_name,
         p.brand,
-        p.image
+        p.image,
+        (
+            SELECT r.status FROM reviews r
+            WHERE r.customer_id = :customer_id AND r.product_id = p.id
+            ORDER BY r.id DESC LIMIT 1
+        ) AS review_status
     FROM order_items oi
     LEFT JOIN products p ON p.id = oi.product_id
     WHERE oi.order_id = :order_id
@@ -87,19 +156,21 @@ $stmt = $pdo->prepare("
 ");
 
 $stmt->execute([
-    ":order_id" => $orderId
+    ":order_id" => $orderId,
+    ":customer_id" => $uid
 ]);
 
 $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Calculate item subtotal for display
 $itemSubtotal = 0;
+$shownReviewProducts = [];
 
 foreach ($items as $item) {
     $itemSubtotal += (float)$item["subtotal"];
 }
 
-require_once "navbar.php";
+
 
 ?>
 
@@ -119,6 +190,7 @@ require_once "navbar.php";
 </head>
 
 <body>
+<?php require "navbar.php"; ?>
 
 <main class="order-details-container">
 
@@ -137,6 +209,13 @@ require_once "navbar.php";
         <div>
             <h1>Order Details</h1>
             <p>View your order information and purchased products.</p>
+            <?php if (isset($_SESSION['order_message'])): ?>
+                <p class="flash ok" role="status"><?= htmlspecialchars($_SESSION['order_message'], ENT_QUOTES, "UTF-8") ?></p>
+                <?php unset($_SESSION['order_message']); ?>
+            <?php endif; ?>
+            <?php if ($cancellationError !== null): ?>
+                <p class="order-review-error" role="alert"><?= e($cancellationError) ?></p>
+            <?php endif; ?>
         </div>
 
         <a href="my_orders.php" class="back-orders-btn">
@@ -166,6 +245,22 @@ require_once "navbar.php";
 
         </div>
 
+        <?php if (isset($steps[$order['status']])): ?>
+            <ol class="delivery-progress" aria-label="Delivery progress">
+                <?php $reached = true; foreach ($steps as $key => $label): ?>
+                    <li class="<?= $reached ? 'reached' : '' ?>" <?= $key === $order['status'] ? 'aria-current="step"' : '' ?>>
+                        <?= e($label) ?>
+                    </li>
+                    <?php if ($key === $order['status']) $reached = false; ?>
+                <?php endforeach; ?>
+            </ol>
+        <?php endif; ?>
+        <?php if (can_cancel_cod_order($order)): ?>
+            <form method="post" class="cancel-order">
+                <?= csrf_field() ?>
+                <button type="submit" name="action" value="cancel_order" class="back-orders-btn">Cancel order</button>
+            </form>
+        <?php endif; ?>
         <div class="summary-grid">
 
             <div class="summary-item">
@@ -196,9 +291,13 @@ require_once "navbar.php";
     </section>
 
     <!-- Purchased products -->
-    <section class="order-products">
+    <section class="order-products" id="purchased-products">
 
         <h2>Purchased Products</h2>
+
+        <?php if ($reviewError !== null): ?>
+            <p class="order-review-error" role="alert"><?= e($reviewError) ?></p>
+        <?php endif; ?>
 
         <?php if (empty($items)): ?>
 
@@ -209,16 +308,16 @@ require_once "navbar.php";
         <?php else: ?>
 
             <?php foreach ($items as $item): ?>
+                <?php
+                $productId = (int)$item['product_id'];
+                $isSubmittedProduct = $productId === $reviewProductId;
+                ?>
 
                 <div class="order-product">
 
                     <div class="order-product-image">
 
-                        <img
-                            src="<?= e($item["image"] ?: "Images/laptop.jpg") ?>"
-                            alt="<?= e($item["product_name"] ?: "Product") ?>"
-                            onerror="this.onerror=null;this.src='Images/laptop.jpg'"
-                        >
+                        <?php render_product_image($item, $item["product_name"] ?? ""); ?>
 
                     </div>
 
@@ -264,6 +363,35 @@ require_once "navbar.php";
 
                     </div>
 
+                    <?php if ($order['status'] === 'delivered' && $order['payment_status'] === 'paid' && $item['product_name'] && !isset($shownReviewProducts[$productId])): ?>
+                        <?php $shownReviewProducts[$productId] = true; ?>
+                        <div class="order-review" id="review-<?= $productId ?>">
+                            <?php if ($item['review_status'] === 'pending' && $reviewSavedFor === ['order' => $orderId, 'product' => $productId]): ?>
+                                <p role="status">Your review was submitted and is awaiting approval.</p>
+                            <?php elseif ($item['review_status']): ?>
+                                <p>Review status: <strong><?= e(ucfirst($item['review_status'])) ?></strong></p>
+                            <?php else: ?>
+                                <details <?= $isSubmittedProduct ? 'open' : '' ?>>
+                                    <summary>Write a review for <?= e($item['product_name']) ?></summary>
+                                    <form action="order_details.php?order_id=<?= $orderId ?>#purchased-products" method="post">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="product_id" value="<?= $productId ?>">
+                                        <label for="rating-<?= $productId ?>">Rating</label>
+                                        <select required name="rating" id="rating-<?= $productId ?>">
+                                            <option value="">Choose a rating</option>
+                                            <?php for ($stars = 5; $stars >= 1; $stars--): ?>
+                                                <option value="<?= $stars ?>" <?= $isSubmittedProduct && $reviewRating === $stars ? 'selected' : '' ?>><?= $stars ?> of 5 stars</option>
+                                            <?php endfor; ?>
+                                        </select>
+                                        <label for="comment-<?= $productId ?>">Your review</label>
+                                        <textarea required name="review_text" id="comment-<?= $productId ?>" rows="3" maxlength="1000"><?= $isSubmittedProduct ? e($reviewComment) : '' ?></textarea>
+                                        <button type="submit">Submit review</button>
+                                    </form>
+                                </details>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
                 </div>
 
             <?php endforeach; ?>
@@ -278,6 +406,12 @@ require_once "navbar.php";
         <section class="shipping-card">
 
             <h2>Delivery Information</h2>
+            <?php if ($order['shipping_name']): ?><p><?= e($order['shipping_name']) ?></p><?php endif; ?>
+            <p><?= $order['payment_method'] === 'cod' ? 'Cash on delivery' : e($order['payment_method'] ?: 'Payment') ?>
+                &middot; <?= e(ucfirst($order['payment_status'])) ?></p>
+            <?php if ($order['payment_method'] === 'esewa' && $order['payment_status'] === 'pending' && $order['status'] !== 'cancelled'): ?>
+                <p><a href="payment.php?order_id=<?= (int)$order['id'] ?>">Retry eSewa payment</a></p>
+            <?php endif; ?>
 
             <div class="shipping-row">
 

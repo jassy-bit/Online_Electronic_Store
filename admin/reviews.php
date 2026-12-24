@@ -1,57 +1,45 @@
-
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once "admin_auth.php";
 
-require_once "../auth.php";
-require_once "../database.php";
-require_once "admin_functions.php";
+$message = $_SESSION['review_success'] ?? '';
+$error = '';
+unset($_SESSION['review_success']);
 
-require_login();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $reviewId = filter_input(INPUT_POST, 'review_id', FILTER_VALIDATE_INT);
+    $action = filter_input(INPUT_POST, 'review_action') ?? (isset($_POST['delete_review']) ? 'delete' : '');
+    $labels = ['approve' => 'Approve Review', 'reject' => 'Reject Review', 'delete' => 'Delete Review'];
 
-if (($_SESSION["role"] ?? "") !== "admin") {
-    header("Location: ../index.php");
-    exit;
-}
-
-/* CSRF protection */
-if (empty($_SESSION["csrf_token"])) {
-    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
-}
-
-$message = "";
-$error = "";
-
-/* Delete review */
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["delete_review"])) {
-
-    $token = $_POST["csrf_token"] ?? "";
-
-    if (!hash_equals($_SESSION["csrf_token"], $token)) {
-        $error = "Invalid request. Please try again.";
+    if (!$reviewId || !isset($labels[$action])) {
+        $error = 'Select a valid review action.';
     } else {
-        $reviewId = filter_input(INPUT_POST, "review_id", FILTER_VALIDATE_INT);
-
-        if ($reviewId) {
-            try {
-                $stmt = $pdo->prepare(
-                    "DELETE FROM reviews WHERE id = :id"
-                );
-
-                $stmt->execute(["id" => $reviewId]);
-
-                if ($stmt->rowCount() > 0) {
-                    $message = "Review deleted successfully.";
-                } else {
-                    $error = "Review was not found.";
-                }
-
-            } catch (PDOException $e) {
-                $error = "Unable to delete the review. Please try again.";
+        try {
+            $pdo->beginTransaction();
+            if ($action === 'delete') {
+                $stmt = $pdo->prepare('DELETE FROM reviews WHERE id = ?');
+                $stmt->execute([$reviewId]);
+            } else {
+                $status = $action === 'approve' ? 'approved' : 'rejected';
+                $stmt = $pdo->prepare('UPDATE reviews SET status = ? WHERE id = ? AND status <> ?');
+                $stmt->execute([$status, $reviewId, $status]);
             }
-        } else {
-            $error = "Invalid review selected.";
+
+            if ($stmt->rowCount()) {
+                log_admin_activity($pdo, $labels[$action], 'Review #' . $reviewId);
+                $_SESSION['review_success'] = 'Review ' . ($status ?? 'deleted') . ' successfully.';
+            } else {
+                $_SESSION['review_success'] = 'The review was already updated or removed.';
+            }
+            $pdo->commit();
+            header('Location: reviews.php');
+            exit;
+        } catch (PDOException $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log($exception->getMessage());
+            $error = 'Unable to save the review action. Please try again.';
         }
     }
 }
@@ -60,6 +48,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["delete_review"])) {
 $search = trim($_GET["search"] ?? "");
 $ratingFilter = $_GET["rating"] ?? "";
 $sentimentFilter = $_GET["sentiment"] ?? "";
+$statusFilter = $_GET["status"] ?? "";
+$reviewStatuses = ["pending", "approved", "rejected"];
 
 $allowedRatings = ["1", "2", "3", "4", "5"];
 $allowedSentiments = ["positive", "negative", "neutral"];
@@ -102,6 +92,11 @@ if ($sentimentFilter !== "") {
     $params["sentiment"] = $sentimentFilter;
 }
 
+if (in_array($statusFilter, $reviewStatuses, true)) {
+    $where[] = "r.status = :review_status";
+    $params['review_status'] = $statusFilter;
+}
+
 $whereSQL = $where
     ? "WHERE " . implode(" AND ", $where)
     : "";
@@ -133,6 +128,8 @@ try {
             r.rating,
             r.review_text,
             r.sentiment,
+            r.sentiment_score,
+            r.status,
             r.created_at,
             u.name AS customer_name,
             u.email AS customer_email,
@@ -177,8 +174,7 @@ try {
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="reviews.css">
 
-    <link rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="../icons.css">
 </head>
 
 <body>
@@ -316,6 +312,13 @@ try {
                         </option>
                     </select>
 
+                    <select name="status" aria-label="Review status">
+                        <option value="">All Statuses</option>
+                        <?php foreach ($reviewStatuses as $status): ?>
+                            <option value="<?= admin_e($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= admin_e(ucfirst($status)) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+
                     <button type="submit" class="filter-btn">
                         <i class="fas fa-filter"></i> Filter
                     </button>
@@ -337,7 +340,8 @@ try {
                             <th>Product</th>
                             <th>Rating</th>
                             <th>Review</th>
-                            <th>Sentiment</th>
+                            <th>Text sentiment</th>
+                            <th>Status</th>
                             <th>Date</th>
                             <th>Action</th>
                         </tr>
@@ -399,8 +403,14 @@ try {
 
                                     <span class="sentiment-badge <?= admin_e($sentimentClass) ?>">
                                         <?= admin_e(ucfirst($sentimentClass)) ?>
+                                        <?php if ($review['sentiment_score'] !== null): ?>
+                                            <?php $score = (float)$review['sentiment_score']; ?>
+                                            <?= ($score > 0 ? '+' : '') . $score ?>
+                                        <?php endif; ?>
                                     </span>
                                 </td>
+
+                                <td><?= admin_e(ucfirst($review["status"])) ?></td>
 
                                 <td>
                                     <span class="review-date">
@@ -411,30 +421,17 @@ try {
                                 </td>
 
                                 <td>
-                                    <form
-                                        method="POST"
-                                        onsubmit="return confirm('Are you sure you want to delete this review?');"
-                                    >
-                                        <input
-                                            type="hidden"
-                                            name="csrf_token"
-                                            value="<?= admin_e($_SESSION["csrf_token"]) ?>"
-                                        >
-
-                                        <input
-                                            type="hidden"
-                                            name="review_id"
-                                            value="<?= (int)$review["id"] ?>"
-                                        >
-
-                                        <button
-                                            type="submit"
-                                            name="delete_review"
-                                            class="delete-review-btn"
-                                            title="Delete Review"
-                                        >
-                                            <i class="fas fa-trash"></i>
-                                        </button>
+                                    <form method="post" class="review-moderation">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="review_id" value="<?= (int)$review['id'] ?>">
+                                        <?php if ($review['status'] !== 'approved'): ?>
+                                            <button class="btn btn-dark" name="review_action" value="approve">Approve</button>
+                                        <?php endif; ?>
+                                        <?php if ($review['status'] !== 'rejected'): ?>
+                                            <button class="btn btn-dark" name="review_action" value="reject">Reject</button>
+                                        <?php endif; ?>
+                                        <button class="delete-review-btn" name="review_action" value="delete"
+                                                onclick="return confirm('Delete this review?');">Delete</button>
                                     </form>
                                 </td>
 
@@ -445,7 +442,7 @@ try {
                     <?php else: ?>
 
                         <tr>
-                            <td colspan="7" class="empty-reviews">
+                            <td colspan="8" class="empty-reviews">
                                 <i class="fas fa-comment-slash"></i>
                                 <h3>No Reviews Found</h3>
                                 <p>No customer reviews match your search or filters.</p>

@@ -1,9 +1,6 @@
 
 <?php
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . "/auth.php";
 
 require_once "database.php";
 
@@ -47,9 +44,10 @@ $error = "";
 ========================================= */
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 
-    $email = strtolower(trim($_POST["email"] ?? ""));
-    $password = $_POST["password"] ?? "";
+    $email = strtolower(trim((string)filter_input(INPUT_POST, "email")));
+    $password = (string)filter_input(INPUT_POST, "password");
 
     /* Validation */
 
@@ -345,8 +343,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 </head>
 
-<body class="auth-page">
+<body class="auth-layout">
 
+
+<main class="auth-page">
 <div class="auth-container">
 
     <div class="auth-card">
@@ -396,6 +396,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <!-- LOGIN FORM -->
 
         <form method="POST" action="" novalidate>
+                    <?= csrf_field() ?>
 
             <div class="form-group">
 
@@ -454,6 +455,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     </div>
 
 </div>
+</main>
 
 </body>
 </html>

@@ -1,0 +1,415 @@
+.overview {
+    width: min(100%, 1500px);
+    margin-inline: auto;
+    padding: clamp(14px, 2.2vw, 32px);
+    display: grid;
+    gap: 18px;
+    min-width: 0;
+    --overview-ink: #172a42;
+    --overview-navy: #203956;
+    --overview-muted: #53677d;
+}
+
+.overview :is(a, button, [tabindex]):focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
+}
+
+.overview-hero {
+    background: var(--overview-navy);
+    color: #fff;
+    border-radius: 14px;
+    padding: clamp(22px, 3vw, 42px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px 36px;
+    flex-wrap: wrap;
+}
+
+.overview-hero h1 {
+    font-size: clamp(27px, 3.1vw, 43px);
+    line-height: 1.1;
+    letter-spacing: -.035em;
+}
+
+.overview-hero p {
+    color: #e3eaf2;
+    font-size: 14px;
+    margin-top: 10px;
+    line-height: 1.5;
+}
+
+.overview-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.overview-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid #8597ab;
+    border-radius: 7px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.overview-button:hover { background: #314d6d; }
+.overview-button.primary { background: #ffcb98; border-color: #ffcb98; color: #3a2314; }
+.overview-button.primary:hover { background: #ffe1c4; }
+.overview-hero a:focus-visible { outline-color: #ffdbb6; }
+
+.overview-metrics, .overview-grid {
+    display: grid;
+    gap: 14px;
+}
+
+.overview-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.overview-primary { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+.overview-decisions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.overview-models { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.overview-metrics > div, .overview-card, .overview-queue {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    box-shadow: 0 2px 4px #172a4207;
+    padding: clamp(15px, 1.65vw, 23px);
+}
+
+.overview-metrics dt, .overview-metrics small {
+    color: var(--overview-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.overview-metrics dt { font-weight: 700; }
+
+.overview-metrics dd {
+    margin-block: 7px 4px;
+    color: var(--overview-ink);
+    font-size: clamp(18px, 2.05vw, 30px);
+    font-weight: 750;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.overview-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.overview-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+}
+
+.overview h2 {
+    font-size: clamp(16px, 1.36vw, 20px);
+    color: var(--overview-ink);
+    line-height: 1.25;
+}
+
+.overview-card-header p, .overview-subtext {
+    color: var(--overview-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.overview-card-header p { margin-top: 5px; }
+
+.overview-link {
+    align-self: flex-start;
+    color: #973d09;
+    line-height: 1.4;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.overview-card > .overview-link { margin-top: auto; }
+.overview a:not(.overview-button):hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.overview-bar-track {
+    display: flex;
+    align-items: flex-end;
+}
+
+.overview-bar { height: var(--bar-height); }
+
+.overview-empty {
+    background: #f5f7fa;
+    border: 1px dashed #d3dce7;
+    border-radius: 8px;
+    padding: 15px;
+    color: var(--overview-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.overview-payment {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    align-items: baseline;
+    padding: 12px;
+    background: #f5f7fa;
+    border: 1px solid #e6ecf3;
+    border-radius: 8px;
+    color: var(--overview-muted);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.overview-payment > div { width: 100%; }
+.overview-payment h3 { color: var(--overview-ink); font-size: 14px; }
+.overview-payment strong { color: #14563a; }
+
+.overview-queue {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(120px, .75fr) repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.overview-queue a {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    min-width: 0;
+    padding: 9px 11px;
+    border-radius: 7px;
+    background: #fff3e8;
+    color: #713106;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.overview-queue strong { font-size: 20px; }
+
+.overview-highlight {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 8px;
+    color: var(--overview-muted);
+    font-size: 13px;
+}
+
+.overview-highlight strong { color: var(--overview-ink); font-size: clamp(22px, 2.3vw, 30px); }
+.overview-items, .overview-activity { list-style: none; }
+
+.overview-items li, .overview-details > div, .overview-activity li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 5px 12px;
+    padding-block: 8px;
+    border-bottom: 1px solid #e5ebf2;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.overview-items li > :first-child, .overview-activity p { overflow-wrap: anywhere; }
+.overview-items li > :last-child, .overview-details dd { flex-shrink: 0; font-weight: 700; }
+.overview-items a, .overview-items li > :last-child { color: #834006; }
+.overview-details dt, .overview-activity p, .overview-activity small { color: var(--overview-muted); }
+.overview-activity li { flex-wrap: wrap; }
+
+.overview-table-scroll { overflow-x: auto; }
+
+.overview-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    white-space: nowrap;
+    font-size: 13px;
+}
+
+.overview-table th, .overview-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #e5ebf2;
+}
+
+.overview-table thead { color: var(--overview-ink); background: #f1f5f9; }
+.overview-table th a { color: #973d09; }
+.overview-table small { display: block; margin-top: 3px; color: var(--overview-muted); font-weight: 400; }
+
+.overview-status {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: #e9eef4;
+    color: #354b65;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.overview-status.delivered { background: #def4e9; color: #14563a; }
+.overview-status.pending { background: #fff1dc; color: #75400d; }
+.overview-status.cancelled { background: #fce8e8; color: #923335; }
+
+@media (max-width: 1100px) {
+    .overview-decisions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 850px) {
+    .overview-primary { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 620px) {
+    .overview, .overview-grid { gap: 12px; }
+    .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .overview-decisions, .overview-models { grid-template-columns: minmax(0, 1fr); }
+    .overview-queue { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+    .overview-hero-actions { width: 100%; }
+
+}
+
+.electrodeals-dashboard {
+    --background: #f7f8f4;
+    --text: #252c23;
+    --muted: #596353;
+    --border: #dce3d7;
+    --primary: #426637;
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.electrodeals-dashboard .admin-header { min-height: 70px; }
+.electrodeals-dashboard .admin-header h2 { font-size: 16px; }
+.electrodeals-dashboard .profile-avatar { background: #e6efdf; color: #315429; }
+.electrodeals-dashboard :focus-visible { outline-color: #567c49; }
+
+.electrodeals-dashboard .overview {
+    --overview-ink: #222a20;
+    --overview-muted: #576252;
+    gap: 15px;
+}
+
+.electrodeals-dashboard .overview-hero {
+    padding: 6px 0 4px;
+    background: transparent;
+    color: var(--overview-ink);
+    align-items: end;
+}
+
+.electrodeals-dashboard .overview-hero h1 {
+    font-size: clamp(33px, 4.2vw, 61px);
+    line-height: 1;
+    letter-spacing: -.06em;
+}
+
+.electrodeals-dashboard .overview-hero p { color: var(--overview-muted); margin-top: 8px; }
+.electrodeals-dashboard .overview-metrics > div,
+.electrodeals-dashboard .overview-card,
+.electrodeals-dashboard .overview-queue { border-radius: 15px; box-shadow: none; }
+.electrodeals-dashboard .overview-metrics dt { font-weight: 600; }
+.electrodeals-dashboard .overview-metrics dd { letter-spacing: -.045em; }
+.electrodeals-dashboard .overview h2 { letter-spacing: -.035em; }
+.electrodeals-dashboard .overview-table thead { background: #eff3eb; }
+.electrodeals-dashboard .overview-table :is(th,td) { border-color: #e6ece2; }
+.electrodeals-dashboard .overview-link,
+.electrodeals-dashboard .overview-table th a,
+.electrodeals-dashboard .overview-items a,
+.electrodeals-dashboard .overview-items li > :last-child { color: #365f32; }
+
+.electrodeals-dashboard .overview-button {
+    min-height: 39px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: #293f26;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.electrodeals-dashboard .overview-button:hover { background: #f0f4ed; }
+.electrodeals-dashboard .overview-button.primary { background: #2d4629; border-color: #2d4629; color: #fff; }
+.electrodeals-dashboard .overview-button.primary:hover { background: #42643b; border-color: #42643b; }
+
+.electrodeals-dashboard .overview-filters {
+    flex-direction: row;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding-block: 14px;
+}
+
+.overview-filters label {
+    display: grid;
+    gap: 4px;
+    min-width: 125px;
+    color: var(--overview-ink);
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.overview-filters :is(input, select) {
+    min-height: 39px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    border: 1px solid #cbd7c6;
+    color: #253723;
+    background: #fafcf8;
+    font: inherit;
+}
+
+.electrodeals-dashboard .overview-filters a { align-self: center; margin-top: 15px; }
+.overview-filter-error { flex-basis: 100%; color: #8c392b; font-size: 13px; }
+
+.electrodeals-dashboard .overview-sales-chart {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    height: 155px;
+    min-height: 155px;
+    margin: 5px 0 0;
+    padding: 0;
+    border-bottom: 1px solid #dce3d7;
+    background: repeating-linear-gradient(to top, transparent 0 36px, #e8eee5 36px 37px);
+    overflow: hidden;
+}
+
+.electrodeals-dashboard .overview-bar-track {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+}
+
+.electrodeals-dashboard .overview-bar {
+    width: 100%;
+    background: #739b63;
+    border-radius: 4px 4px 0 0;
+}
+
+.overview-chart-dates { display: flex; justify-content: space-between; color: var(--overview-muted); font-size: 12px; }
+.overview-chart-detail { font-size: 13px; color: #375432; }
+.overview-chart-detail summary { cursor: pointer; }
+.overview-chart-detail table { margin-top: 8px; }
+.overview-category > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.overview-category meter { display: block; width: 100%; height: 12px; }
+.overview-category meter::-webkit-meter-optimum-value { background: #739b63; }
+.overview-category small { color: var(--overview-muted); font-size: 12px; }
+
+.electrodeals-dashboard .overview-queue a { background: #edf3e9; color: #365633; }
+.electrodeals-dashboard .overview-payment, .electrodeals-dashboard .overview-empty { background: #f5f8f3; border-color: #e1e9dd; }
+
+@media (max-width: 620px) {
+    .electrodeals-dashboard .overview-filters { column-gap: 9px; }
+    .overview-filters label { width: min(100%, 150px); min-width: 0; }
+    .overview-filters label:has(select) { width: min(100%, 167px); }
+    .overview-filters :is(input, select) { width: 100%; min-width: 0; }
+    .electrodeals-dashboard .overview-filters a { margin-top: 0; }
+    .electrodeals-dashboard .overview-chart-detail { overflow-x: auto; }
+}

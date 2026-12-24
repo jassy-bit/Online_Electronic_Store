@@ -19,6 +19,7 @@ function customer_redirect() {
 ========================================== */
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 
     if (!hash_equals(
         $_SESSION["csrf_token"],
@@ -265,6 +266,10 @@ if ($selectedId) {
 }
 
 $editMode = isset($_GET["edit"]);
+if ($selected && !$editMode) {
+    require_once __DIR__ . '/purchase_analysis.php';
+    $purchaseTotals = customer_delivered_totals($pdo, (int)$selected['id']);
+}
 ?>
 
 <!DOCTYPE html>
@@ -459,6 +464,13 @@ $editMode = isset($_GET["edit"]);
                             </div>
 
                         </div>
+
+                        <h4>Purchase History</h4>
+                        <dl class="report-metrics">
+                            <div><dt>Delivered orders</dt><dd><?= (int)$purchaseTotals['orders'] ?></dd></div>
+                            <div><dt>Total spent</dt><dd>Rs. <?= number_format((float)$purchaseTotals['spend'], 2) ?></dd></div>
+                            <div><dt>Last completed order placed</dt><dd><?= $purchaseTotals['last_order'] ? date('d M Y', strtotime($purchaseTotals['last_order'])) : 'None yet' ?></dd></div>
+                        </dl>
 
                         <div class="detail-actions">
 

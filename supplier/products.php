@@ -2,7 +2,7 @@
 <?php
 require_once "supplier_auth.php";
 
-// Delete product
+// Deactivate product
 if ($_SERVER["REQUEST_METHOD"] === "POST" &&
     isset($_POST["delete_product"])) {
 
@@ -14,15 +14,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
 
     if ($productId) {
         $stmt = $pdo->prepare("
-            DELETE FROM products
+            UPDATE products SET status = 'inactive'
             WHERE id = ? AND supplier_id = ?
         ");
 
         $stmt->execute([$productId, $supplier_id]);
 
         $_SESSION["supplier_message"] = $stmt->rowCount()
-            ? "Product deleted successfully."
-            : "Product not found or could not be deleted.";
+            ? "Product deactivated successfully."
+            : "Product not found or could not be deactivated.";
     }
 
     header("Location: products.php");
@@ -182,7 +182,8 @@ require_once "header.php";
                                 </a>
 
                                 <form method="POST"
-                                      onsubmit="return confirm('Are you sure you want to delete this product?');">
+                                      onsubmit="return confirm('Are you sure you want to deactivate this product?');">
+                    <?= csrf_field() ?>
 
                                     <input type="hidden"
                                            name="product_id"

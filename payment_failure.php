@@ -1,13 +1,9 @@
 <?php
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once "auth.php";
 require_once "database.php";
 
-require_login();
+require_account("customer");
 
 $uid = (int)$_SESSION["user_id"];
 
@@ -51,7 +47,7 @@ if (!$order) {
 }
 
 /* Include navbar after PHP processing */
-require_once "navbar.php";
+
 
 ?>
 
@@ -72,6 +68,7 @@ require_once "navbar.php";
 </head>
 
 <body class="payment-page">
+<?php require "navbar.php"; ?>
 
 <main class="payment-result failure">
 
@@ -149,7 +146,7 @@ require_once "navbar.php";
         <?php elseif ($order["payment_status"] === "paid"): ?>
 
             <a
-                href="order_success.php"
+                href="order_details.php?order_id=<?= (int)$order["id"] ?>"
                 class="btn btn-red"
             >
                 View Order Confirmation

@@ -12,8 +12,7 @@ $pageTitle = ucfirst(str_replace(".php", "", $currentPage));
 
     <link rel="stylesheet" href="style.css">
 
-    <link rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="../icons.css">
 </head>
 <body>
 
@@ -72,10 +71,10 @@ $pageTitle = ucfirst(str_replace(".php", "", $currentPage));
         </li>
 
         <li>
-            <a href="../logout.php">
-                <i class="fa-solid fa-right-from-bracket"></i>
-                Logout
-            </a>
+            <form action="../logout.php" method="post">
+                <?= csrf_field() ?>
+                <button class="supplier-logout">Sign out</button>
+            </form>
         </li>
     </ul>
 

@@ -1,4 +1,3 @@
-
 <?php
 /*
 |--------------------------------------------------------------------------
@@ -7,40 +6,82 @@
 |--------------------------------------------------------------------------
 */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
-require_once "../auth.php";
-require_once "../database.php";
-require_once "admin_functions.php";
-
-require_login();
-
-// Only admin can access
-if (($_SESSION["role"] ?? "") !== "admin") {
-    header("Location: ../index.php");
-    exit;
-}
+require_once "admin_auth.php";
+require_once __DIR__ . '/../shop_functions.php';
+require_once __DIR__ . '/dashboard_data.php';
 
 $success = "";
 $error = "";
 
+$search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
+$filterStatus = is_string($_GET['status'] ?? null) ? strtolower(trim($_GET['status'])) : '';
+$from = dashboard_date($_GET['from'] ?? null);
+$to = dashboard_date($_GET['to'] ?? null);
+$source = ($_GET['source'] ?? '') === 'live' ? 'live' : 'all';
+$orderFilters = array_filter([
+    'search' => $search,
+    'status' => $filterStatus,
+    'from' => $from?->format('Y-m-d'),
+    'to' => $to?->format('Y-m-d'),
+    'source' => $source === 'live' ? $source : null,
+], static fn($value) => $value !== null && $value !== '');
+$orderListLink = $orderFilters ? 'orders.php?' . http_build_query($orderFilters) : 'orders.php';
+
 // Allowed order statuses
 $allowedStatuses = [
     "pending",
+    "confirmed",
     "processing",
     "shipped",
     "delivered",
     "cancelled"
 ];
 
+function order_next_statuses(array $order): array
+{
+    if ($order['payment_method'] === 'esewa' && $order['payment_status'] !== 'paid') {
+        return [];
+    }
+
+    $next = [
+        'pending' => ['confirmed', 'cancelled'],
+        'confirmed' => ['processing', 'cancelled'],
+        'processing' => ['shipped', 'cancelled'],
+        'shipped' => ['delivered'],
+    ];
+    $choices = $next[$order['status']] ?? [];
+    if (!can_cancel_cod_order($order)) {
+        $choices = array_values(array_diff($choices, ['cancelled']));
+    }
+    if (can_mark_cod_paid($order)) {
+        $choices = array_values(array_diff($choices, ['delivered']));
+    }
+    return $choices;
+}
+
+function can_mark_cod_paid(array $order): bool
+{
+    return $order['payment_method'] === 'cod'
+        && $order['payment_status'] === 'pending'
+        && in_array($order['status'], ['shipped', 'delivered'], true);
+}
+
+function order_payment_label(array $order): string
+{
+    return match ($order['payment_method']) {
+        'cod' => 'Cash on delivery',
+        'esewa' => 'eSewa',
+        default => 'Not recorded',
+    };
+}
+
 // Update order status
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 
     $action = $_POST["action"] ?? "";
 
-    if ($action === "update_status") {
+    if (in_array($action, ['update_status', 'mark_paid'], true)) {
 
         $orderId = filter_input(
             INPUT_POST,
@@ -48,41 +89,67 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             FILTER_VALIDATE_INT
         );
 
-        $status = strtolower(trim($_POST["status"] ?? ""));
+        $status = strtolower(trim((string)filter_input(INPUT_POST, 'status')));
 
         if (!$orderId || $orderId <= 0) {
             $error = "Invalid order selected.";
 
-        } elseif (!in_array($status, $allowedStatuses, true)) {
+        } elseif ($action === 'update_status' && !in_array($status, $allowedStatuses, true)) {
             $error = "Invalid order status.";
 
         } else {
 
-            $stmt = $pdo->prepare("
-                UPDATE orders
-                SET status = ?
-                WHERE id = ?
-            ");
+            try {
+                $pdo->beginTransaction();
+                $stmt = $pdo->prepare('SELECT status, payment_method, payment_status, transaction_code, stock_reserved FROM orders WHERE id = ? FOR UPDATE');
+                $stmt->execute([$orderId]);
+                $current = $stmt->fetch();
+                if (!$current) {
+                    throw new RuntimeException('Order not found.');
+                }
 
-            $stmt->execute([$status, $orderId]);
-
-            if ($stmt->rowCount() > 0) {
-                header("Location: orders.php?success=updated");
+                if ($action === 'mark_paid') {
+                    if (can_mark_cod_paid($current)) {
+                        $stmt = $pdo->prepare("UPDATE orders SET status = 'delivered', payment_status = 'paid' WHERE id = ?");
+                        $stmt->execute([$orderId]);
+                        record_order_sales($pdo, $orderId);
+                        log_admin_activity($pdo, 'Confirm Cash Payment', 'Cash collected for order #' . $orderId . '.');
+                    } elseif ($current['payment_method'] !== 'cod' || $current['status'] !== 'delivered' || $current['payment_status'] !== 'paid') {
+                        throw new RuntimeException('Cash payment can only be recorded after the order has shipped.');
+                    }
+                } elseif ($status !== $current['status']) {
+                    if (!in_array($status, order_next_statuses($current), true)) {
+                        $message = $current['payment_method'] === 'esewa' && $current['payment_status'] !== 'paid'
+                            ? 'Wait for eSewa payment verification before changing the order status.'
+                            : 'That status change is unavailable from the current status.';
+                        throw new RuntimeException($message);
+                    }
+                    if ($status === 'cancelled') {
+                        cancel_cod_order($pdo, $orderId, $current);
+                    } else {
+                        $stmt = $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?');
+                        $stmt->execute([$status, $orderId]);
+                        if ($status === 'delivered' && $current['payment_status'] === 'paid') {
+                            record_order_sales($pdo, $orderId);
+                        }
+                    }
+                    log_admin_activity($pdo, 'Update Order Status', 'Order #' . $orderId . ' changed to ' . $status . '.');
+                }
+                $pdo->commit();
+                $result = $action === 'mark_paid' ? 'paid' : 'updated';
+                header('Location: orders.php?' . http_build_query(['success' => $result] + $orderFilters), true, 303);
                 exit;
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                if ($exception instanceof PDOException) {
+                    error_log($exception->getMessage());
+                    $error = 'Unable to update the order.';
+                } else {
+                    $error = $exception->getMessage();
+                }
             }
-
-            // Check whether the order exists if no value changed
-            $check = $pdo->prepare("
-                SELECT id FROM orders WHERE id = ?
-            ");
-            $check->execute([$orderId]);
-
-            if ($check->fetch()) {
-                header("Location: orders.php?success=updated");
-                exit;
-            }
-
-            $error = "Order not found.";
         }
     }
 }
@@ -90,16 +157,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 // Success messages
 if (isset($_GET["success"])) {
     $messages = [
-        "updated" => "Order status updated successfully."
+        "updated" => "Order status updated successfully.",
+        "paid" => "Cash payment recorded. The order is marked delivered and paid."
     ];
 
     $success = $messages[$_GET["success"]] ?? "";
 }
 
 // Search and filter
-$search = trim($_GET["search"] ?? "");
-$filterStatus = strtolower(trim($_GET["status"] ?? ""));
-
 $sql = "
     SELECT
         o.id,
@@ -109,6 +174,9 @@ $sql = "
         o.shipping_address,
         o.phone,
         o.status,
+        o.payment_method,
+        o.payment_status,
+        o.transaction_code,
         o.created_at,
         u.name AS customer_name,
         u.email AS customer_email,
@@ -152,7 +220,16 @@ if (in_array($filterStatus, $allowedStatuses, true)) {
     $params[] = $filterStatus;
 }
 
-$sql .= " ORDER BY o.created_at DESC";
+if ($from) {
+    $sql .= ' AND o.created_at >= ?';
+    $params[] = $from->format('Y-m-d');
+}
+if ($to) {
+    $sql .= ' AND o.created_at < ?';
+    $params[] = $to->modify('+1 day')->format('Y-m-d');
+}
+
+$sql .= report_order_source($source) . ' ORDER BY o.created_at DESC, o.id DESC';
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
@@ -362,7 +439,7 @@ function order_status_class($status) {
                 <div class="panel-heading">
                     <h3>Order Details</h3>
 
-                    <a href="orders.php" class="back-btn">
+                    <a href="<?= admin_e($orderListLink) ?>" class="back-btn">
                         Back to Orders
                     </a>
                 </div>
@@ -411,6 +488,12 @@ function order_status_class($status) {
                             <strong class="status <?= order_status_class($viewOrder["status"]) ?>">
                                 <?= admin_e(ucfirst($viewOrder["status"])) ?>
                             </strong>
+                        </div>
+
+                        <div>
+                            <span>Payment</span>
+                            <strong><?= admin_e(order_payment_label($viewOrder)) ?></strong>
+                            <small><?= admin_e(ucfirst($viewOrder['payment_status'])) ?></small>
                         </div>
 
                     </div>
@@ -510,6 +593,11 @@ function order_status_class($status) {
             </div>
 
             <form method="GET" class="order-filters">
+                <?php if ($source === 'live'): ?>
+                    <input type="hidden" name="source" value="live">
+                <?php endif; ?>
+                <label>From <input type="date" name="from" value="<?= admin_e($from?->format('Y-m-d')) ?>"></label>
+                <label>Through <input type="date" name="to" value="<?= admin_e($to?->format('Y-m-d')) ?>"></label>
 
                 <input
                     type="text"
@@ -556,7 +644,8 @@ function order_status_class($status) {
                             <th>Customer</th>
                             <th>Items</th>
                             <th>Total Amount</th>
-                            <th>Order Date</th>
+                            <th>Order date and time (Nepal)</th>
+                            <th>Payment</th>
                             <th>Status</th>
                             <th>Actions</th>
                         </tr>
@@ -574,6 +663,9 @@ function order_status_class($status) {
                                     <strong>
                                         <?= admin_e($order["order_number"]) ?>
                                     </strong>
+                                    <?php if (str_starts_with($order['order_number'], DEMO_SALES_PREFIX)): ?>
+                                        <small class="order-payment-note">Simulated</small>
+                                    <?php endif; ?>
                                 </td>
 
                                 <td>
@@ -600,11 +692,15 @@ function order_status_class($status) {
 
                                 <td>
                                     <?= admin_e(date(
-                                        "d M Y",
+                                        "d M Y, H:i:s",
                                         strtotime($order["created_at"])
                                     )) ?>
                                 </td>
 
+                                <td>
+                                    <?= admin_e(order_payment_label($order)) ?>
+                                    <small class="order-payment-note"><?= admin_e(ucfirst($order['payment_status'])) ?></small>
+                                </td>
                                 <td>
                                     <span class="status <?= order_status_class($order["status"]) ?>">
                                         <?= admin_e(ucfirst($order["status"])) ?>
@@ -616,46 +712,47 @@ function order_status_class($status) {
                                     <div class="order-actions">
 
                                         <a
-                                            href="orders.php?view=<?= (int)$order["id"] ?>"
+                                            href="orders.php?<?= admin_e(http_build_query(['view' => (int)$order['id']] + $orderFilters)) ?>"
                                             class="view-btn"
                                         >
                                             View
                                         </a>
 
-                                        <form method="POST" class="status-form">
+                                        <?php $nextStatuses = order_next_statuses($order); ?>
+                                        <?php if (in_array('confirmed', $nextStatuses, true)): ?>
+                                            <form method="POST" class="status-form">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="action" value="update_status">
+                                                <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
+                                                <button type="submit" name="status" value="confirmed" class="view-btn">Confirm order</button>
+                                            </form>
+                                            <?php $nextStatuses = array_diff($nextStatuses, ['confirmed']); ?>
+                                        <?php endif; ?>
+                                        <?php if ($nextStatuses): ?>
+                                            <form method="POST" class="status-form">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="action" value="update_status">
+                                                <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
+                                                <select name="status" aria-label="Next status for <?= admin_e($order['order_number']) ?>" required>
+                                                    <option value="">Choose status</option>
+                                                    <?php foreach ($nextStatuses as $nextStatus): ?>
+                                                        <option value="<?= admin_e($nextStatus) ?>"><?= admin_e(ucfirst($nextStatus)) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                                <button type="submit" class="view-btn">Save</button>
+                                            </form>
+                                        <?php endif; ?>
 
-                                            <input
-                                                type="hidden"
-                                                name="action"
-                                                value="update_status"
-                                            >
-
-                                            <input
-                                                type="hidden"
-                                                name="order_id"
-                                                value="<?= (int)$order["id"] ?>"
-                                            >
-
-                                            <select
-                                                name="status"
-                                                onchange="this.form.submit()"
-                                                aria-label="Update order status"
-                                            >
-
-                                                <?php foreach ($allowedStatuses as $status): ?>
-
-                                                    <option
-                                                        value="<?= admin_e($status) ?>"
-                                                        <?= strtolower($order["status"]) === $status ? "selected" : "" ?>
-                                                    >
-                                                        <?= admin_e(ucfirst($status)) ?>
-                                                    </option>
-
-                                                <?php endforeach; ?>
-
-                                            </select>
-
-                                        </form>
+                                        <?php if (can_mark_cod_paid($order)): ?>
+                                            <form method="POST" class="status-form">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="action" value="mark_paid">
+                                                <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
+                                                <button type="submit" class="view-btn">
+                                                    <?= $order['status'] === 'shipped' ? 'Mark delivered &amp; paid' : 'Mark paid' ?>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
 
                                     </div>
 
@@ -668,7 +765,7 @@ function order_status_class($status) {
                     <?php else: ?>
 
                         <tr>
-                            <td colspan="7" class="empty-orders">
+                            <td colspan="8" class="empty-orders">
                                 No customer orders found.
                             </td>
                         </tr>

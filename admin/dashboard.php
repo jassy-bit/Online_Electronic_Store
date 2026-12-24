@@ -2,6 +2,12 @@
 <?php
 require_once "admin_auth.php";
 
+$salesFilters = array_intersect_key($_GET, array_flip(['days', 'from', 'to', 'source', 'preview', 'export']));
+if ($salesFilters) {
+    header('Location: sales_overview.php?' . http_build_query($salesFilters));
+    exit;
+}
+
 $stats = [];
 
 $stats["customers"] = (int)$pdo->query("
@@ -352,5 +358,3 @@ new Chart(ctx, {
 });
 </script>
 <?php include "footer.php"; ?>
-</body>
-</html>

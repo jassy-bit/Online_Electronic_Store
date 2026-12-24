@@ -1,242 +1,118 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once "auth.php";
 require_once "database.php";
+require_once "shop_functions.php";
 
-require_login();
-
+require_account("customer");
 $uid = (int)$_SESSION["user_id"];
-$shippingFee = 200.00;
+$stmt = $pdo->prepare("SELECT name, email, phone, address FROM users WHERE id = ?");
+$stmt->execute([$uid]);
+$user = $stmt->fetch();
 
-function e($v) {
-    return htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8");
+function e($value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
 }
 
-/* Get customer */
-$stmt = $pdo->prepare("
-    SELECT id, name, email, phone, address
-    FROM users
-    WHERE id = ? AND status = 'active'
-");
-$stmt->execute([$uid]);
-$user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-if (!$user) {
-    exit("Customer account not found.");
-}
-
-/* Get cart products */
-$stmt = $pdo->prepare("
-    SELECT p.id, p.name, p.price, p.stock, p.image, c.quantity
-    FROM cart c
-    JOIN products p ON p.id = c.product_id
-    WHERE c.customer_id = ?
-    AND p.status = 'active'
-");
-$stmt->execute([$uid]);
-$items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$name = $user['name'];
+$phone = $user['phone'];
+$address = $user['address'];
+$method = 'cod';
+$esewaEnabled = getenv('STORE_ESEWA_SANDBOX') === '1';
+$paymentMethods = $esewaEnabled ? ['cod', 'esewa'] : ['cod'];
+$error = '';
+$items = cart_items($pdo, $uid);
 
 if (!$items) {
-    header("Location: cart.php");
+    header('Location: cart.php');
     exit;
 }
 
-$subtotal = 0;
-
 foreach ($items as $item) {
-    if ((int)$item["stock"] < (int)$item["quantity"]) {
-        exit("Some products have insufficient stock. Please update your cart.");
+    if ($item['status'] !== 'active' || (int)$item['stock'] < (int)$item['quantity']) {
+        $_SESSION['flash'] = ['type' => 'err', 'msg' => 'Some items are unavailable. Update or remove them to continue.'];
+        header('Location: cart.php');
+        exit;
     }
-
-    $subtotal += (float)$item["price"] * (int)$item["quantity"];
 }
 
-$shipping = $shippingFee;
-$total = $subtotal + $shipping;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $name = trim((string)filter_input(INPUT_POST, 'name'));
+    $phone = trim((string)filter_input(INPUT_POST, 'phone'));
+    $address = trim((string)filter_input(INPUT_POST, 'address'));
+    $method = filter_input(INPUT_POST, 'payment_method');
 
-$error = "";
-
-/* Process checkout */
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-
-    $name = trim($_POST["name"] ?? "");
-    $phone = trim($_POST["phone"] ?? "");
-    $address = trim($_POST["address"] ?? "");
-    $method = $_POST["payment_method"] ?? "";
-
-    if (
-        $name === "" ||
-        $phone === "" ||
-        $address === "" ||
-        $method !== "esewa"
-    ) {
-        $error = "Please complete all shipping details and select eSewa.";
+    if ($name === '' || mb_strlen($name) > 100 || !preg_match('/^[0-9+() -]{7,20}$/D', $phone)
+        || strlen(preg_replace('/[^0-9]/', '', $phone)) < 7
+        || $address === '' || mb_strlen($address) > 255 || !in_array($method, $paymentMethods, true)) {
+        $error = 'Enter a recipient name, valid phone number, delivery address and payment method.';
     } else {
-
         try {
             $pdo->beginTransaction();
-
-            /* Lock and recheck cart products */
-            $stmt = $pdo->prepare("
-                SELECT p.id, p.name, p.price, p.stock,
-                       p.status, c.quantity
-                FROM cart c
-                JOIN products p ON p.id = c.product_id
-                WHERE c.customer_id = ?
-                FOR UPDATE
-            ");
-            $stmt->execute([$uid]);
-            $currentItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
+            $currentItems = cart_items($pdo, $uid, true);
             if (!$currentItems) {
-                throw new Exception("Your cart is empty.");
+                throw new RuntimeException('Your cart is empty.');
             }
 
-            $subtotal = 0;
-
-            foreach ($currentItems as $item) {
-                if (
-                    $item["status"] !== "active" ||
-                    (int)$item["stock"] < (int)$item["quantity"]
-                ) {
-                    throw new Exception(
-                        "Product stock has changed. Please review your cart."
-                    );
-                }
-
-                $subtotal +=
-                    (float)$item["price"] * (int)$item["quantity"];
-            }
-
-            $total = $subtotal + $shippingFee;
-
-            /* Generate unique order number and transaction UUID */
-            $orderNumber = "ED-" . date("YmdHis") . "-" . $uid;
-
-            $transactionUUID = bin2hex(random_bytes(16));
-
-            /* Create pending order */
+            $total = cart_subtotal($currentItems) + SHIPPING_FEE;
+            $orderNumber = 'ED-' . strtoupper(bin2hex(random_bytes(8)));
+            $transactionId = $method === 'esewa' ? bin2hex(random_bytes(16)) : null;
+            $stockReserved = $method === 'cod' ? 1 : 0;
             $stmt = $pdo->prepare("
                 INSERT INTO orders
-                (
-                    customer_id,
-                    order_number,
-                    total_amount,
-                    shipping_address,
-                    phone,
-                    status,
-                    payment_method,
-                    payment_status,
-                    transaction_uuid,
-                    created_at,
-                    updated_at
-                )
-                VALUES
-                (?, ?, ?, ?, ?, 'pending', 'esewa',
-                 'pending', ?, NOW(), NOW())
+                    (customer_id, order_number, total_amount, shipping_name, shipping_address,
+                     phone, payment_method, transaction_uuid, stock_reserved)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
-
             $stmt->execute([
-                $uid,
-                $orderNumber,
-                $total,
-                $address,
-                $phone,
-                $transactionUUID
+                $uid, $orderNumber, $total, $name, $address, $phone, $method, $transactionId,
+                $stockReserved,
             ]);
-
             $orderId = (int)$pdo->lastInsertId();
 
-            /* Save order items */
-            $insertItem = $pdo->prepare("
-                INSERT INTO order_items
-                (order_id, product_id, quantity, price, subtotal)
-                VALUES (?, ?, ?, ?, ?)
-            ");
+            $insertItem = $pdo->prepare('INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)');
+            $reserveStock = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND status = 'active' AND stock >= ?");
+            foreach ($currentItems as $item) {
+                $quantity = (int)$item['quantity'];
+                if ($quantity < 1 || $item['status'] !== 'active' || (int)$item['stock'] < $quantity) {
+                    throw new RuntimeException('Stock has changed. Review your cart before trying again.');
+                }
+                if ($stockReserved) {
+                    $reserveStock->execute([$quantity, $item['id'], $quantity]);
+                    if ($reserveStock->rowCount() !== 1) {
+                        throw new RuntimeException('Stock has changed. Review your cart before trying again.');
+                    }
+                }
+                $insertItem->execute([$orderId, $item['id'], $quantity, unit_price($item)]);
+            }
 
-            /* Save order items and reduce product stock */
-
-$insertItem = $pdo->prepare("
-    INSERT INTO order_items
-    (order_id, product_id, quantity, price, subtotal)
-    VALUES (?, ?, ?, ?, ?)
-");
-
-$updateStock = $pdo->prepare("
-    UPDATE products
-    SET stock = stock - ?
-    WHERE id = ?
-    AND stock >= ?
-");
-
-foreach ($currentItems as $item) {
-
-    $productId = (int)$item["id"];
-    $quantity = (int)$item["quantity"];
-    $price = (float)$item["price"];
-
-    $lineTotal = $price * $quantity;
-
-    /* Insert order item */
-
-    $insertItem->execute([
-        $orderId,
-        $productId,
-        $quantity,
-        $price,
-        $lineTotal
-    ]);
-
-    /* Reduce available stock */
-
-    $updateStock->execute([
-        $quantity,
-        $productId,
-        $quantity
-    ]);
-
-    if ($updateStock->rowCount() !== 1) {
-        throw new Exception(
-            "Insufficient stock for " . $item["name"]
-        );
-    }
-}
-
-/* Clear customer's cart after successful order */
-
-$stmt = $pdo->prepare("
-    DELETE FROM cart
-    WHERE customer_id = ?
-");
-
-$stmt->execute([$uid]);
-
+            $pdo->prepare('DELETE FROM cart WHERE customer_id = ?')->execute([$uid]);
             $pdo->commit();
 
-            header(
-                "Location: payment.php?order_id=" . $orderId
-            );
+            if ($method === 'cod') {
+                $_SESSION['order_message'] = 'Order placed. Awaiting store confirmation.';
+            }
+            $page = $method === 'esewa' ? 'payment.php?order_id=' : 'order_details.php?order_id=';
+            header('Location: ' . $page . $orderId);
             exit;
-
-        } catch (Throwable $e) {
-
+        } catch (Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-
-            $error = $e instanceof PDOException
-                ? "Unable to create your order. Please try again."
-                : $e->getMessage();
+            if ($exception instanceof PDOException) {
+                error_log($exception->getMessage());
+                $error = 'Unable to place your order. Please try again.';
+            } else {
+                $error = $exception->getMessage();
+            }
         }
     }
 }
 
-require_once "navbar.php";
+$subtotal = cart_subtotal($items);
+$shipping = SHIPPING_FEE;
+$total = $subtotal + $shipping;
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -250,6 +126,7 @@ require_once "navbar.php";
 </head>
 
 <body class="checkout-page">
+<?php require "navbar.php"; ?>
 
 <main class="checkout-container">
 
@@ -266,6 +143,7 @@ require_once "navbar.php";
     <?php endif; ?>
 
     <form method="POST" action="checkout.php">
+                    <?= csrf_field() ?>
 
         <div class="checkout-layout">
 
@@ -276,8 +154,8 @@ require_once "navbar.php";
                 <label>Full Name</label>
                 <input
                     type="text"
-                    name="name"
-                    value="<?= e($_POST["name"] ?? $user["name"]) ?>"
+                    name="name" maxlength="100"
+                    value="<?= e($name) ?>"
                     required
                 >
 
@@ -291,36 +169,43 @@ require_once "navbar.php";
                 <label>Phone Number</label>
                 <input
                     type="tel"
-                    name="phone"
-                    value="<?= e($_POST["phone"] ?? $user["phone"]) ?>"
+                    name="phone" maxlength="20"
+                    value="<?= e($phone) ?>"
                     required
                 >
 
                 <label>Delivery Address</label>
                 <textarea
-                    name="address"
+                    name="address" maxlength="255"
                     rows="4"
                     required
-                ><?= e($_POST["address"] ?? $user["address"]) ?></textarea>
+                ><?= e($address) ?></textarea>
 
                 <h2>Payment Method</h2>
 
+                <label class="payment-option">
+                    <input type="radio" name="payment_method" value="cod" <?= $method !== 'esewa' ? 'checked' : '' ?>>
+                    <span><strong>Cash on delivery</strong><small>Pay when your order arrives.</small></span>
+                </label>
+
+                <?php if ($esewaEnabled): ?>
                 <label class="payment-option">
                     <input
                         type="radio"
                         name="payment_method"
                         value="esewa"
-                        checked
+                        <?= $method === "esewa" ? "checked" : "" ?>
                     >
 
                     <span>
-                        <strong>eSewa</strong>
-                        <small>Pay securely using eSewa ePay</small>
+                        <strong>eSewa (Test)</strong>
+                        <small>eSewa sandbox only. Use a test account.</small>
                     </span>
                 </label>
+                <?php endif; ?>
 
                 <button class="btn btn-red checkout-submit">
-                    Continue to Payment
+                    Place Order
                 </button>
 
             </section>
@@ -341,7 +226,7 @@ require_once "navbar.php";
                         <strong>
                             Rs.
                             <?= number_format(
-                                (float)$item["price"] *
+                                unit_price($item) *
                                 (int)$item["quantity"],
                                 2
                             ) ?>

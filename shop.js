@@ -1,37 +1,9 @@
 /* =========================================================
-   shop.js  -  mobile menu, toast, add-to-cart without reload
+   shop.js  -  toast and add-to-cart without reload
    Loaded (deferred) by navbar.php on every page
 ========================================================= */
 (function () {
   "use strict";
-
-  /* ---------- mobile drawer ---------- */
-  var nav = document.getElementById("edNav"),
-      burger = document.getElementById("edBurger"),
-      overlay = document.getElementById("edOverlay"),
-      closeBtn = document.getElementById("edClose");
-
-  function setOpen(open) {
-    if (!nav) return;
-    nav.classList.toggle("open", open);
-    if (overlay) overlay.classList.toggle("show", open);
-    if (burger) burger.setAttribute("aria-expanded", open ? "true" : "false");
-    document.body.classList.toggle("ed-lock", open);
-  }
-  if (burger)   burger.addEventListener("click", function () { setOpen(true); });
-  if (closeBtn) closeBtn.addEventListener("click", function () { setOpen(false); });
-  if (overlay)  overlay.addEventListener("click", function () { setOpen(false); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setOpen(false); });
-  window.addEventListener("resize", function () { if (window.innerWidth > 900) setOpen(false); });
-
-  /* sub-menu accordions (phones) */
-  document.querySelectorAll(".ed-caret").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var item = btn.closest(".ed-item");
-      var open = item.classList.toggle("open");
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-  });
 
   /* ---------- toast ---------- */
   var toastEl = document.getElementById("edToast"), toastTimer;
@@ -62,7 +34,7 @@
     var btn = form.querySelector('button:not([type]), button[type="submit"]');
     if (btn) btn.disabled = true;
 
-    fetch(form.action, {
+    fetch(form.getAttribute("action"), {
       method: "POST",
       body: new FormData(form),
       credentials: "same-origin",

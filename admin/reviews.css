@@ -371,3 +371,6 @@
         width: 100%;
     }
 }
+
+.review-moderation{display:flex;gap:6px;flex-wrap:wrap}
+.review-moderation button{padding:7px 9px;font-size:12px}

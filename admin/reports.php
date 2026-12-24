@@ -1,26 +1,53 @@
-
 <?php
-/*
-|--------------------------------------------------------------------------
-| ADMIN REPORTS - ELECTRODEALS
-|--------------------------------------------------------------------------
-*/
+require_once "admin_auth.php";
+require_once "../shop_functions.php";
+require_once __DIR__ . "/../inventory_analytics.php";
+require_once "purchase_analysis.php";
+require_once "sales_trend.php";
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $productId = filter_input(INPUT_POST, 'product_id', FILTER_VALIDATE_INT);
+    $expectedDiscount = filter_input(INPUT_POST, 'expected_discount', FILTER_VALIDATE_INT);
+    $message = ['error', 'The suggestion changed. Review the current recommendations.'];
 
-require_once "../auth.php";
-require_once "../database.php";
-require_once "admin_functions.php";
+    if (($_POST['action'] ?? '') === 'apply_discount' && $productId > 0) {
+        try {
+            $product = inventory_report($pdo, $productId)[0] ?? null;
+            $discount = $product ? recommended_discount($product) : null;
+            if ($discount !== null && $discount === $expectedDiscount) {
+                $pdo->beginTransaction();
+                $update = $pdo->prepare("
+                    UPDATE products SET discount_percentage = ?
+                    WHERE id = ? AND status = 'active' AND discount_percentage = ? AND stock = ? AND price = ?
+                ");
+                $update->execute([$discount, $productId, $product['discount_percentage'], $product['stock'], $product['price']]);
+                if ($update->rowCount() === 1) {
+                    log_admin_activity($pdo, 'Apply Discount', $product['name'] . ' received a ' . $discount . '% discount.');
+                    $message = ['success', $discount . '% discount applied to ' . $product['name'] . '.'];
+                }
+                $pdo->commit();
+            }
+        } catch (PDOException $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log($exception->getMessage());
+            $message = ['error', 'The discount could not be saved. Refresh the report and try again.'];
+        }
+    }
 
-// Only admin can access
-require_login();
-
-if (($_SESSION["role"] ?? "") !== "admin") {
-    header("Location: ../index.php");
+    $_SESSION['discount_report_message'] = $message;
+    header('Location: reports.php#discounts');
     exit;
 }
+
+$inventory = inventory_report($pdo);
+$customers = customer_purchase_analysis($pdo);
+$trendSource = ($_GET['source'] ?? '') === 'live' ? 'live' : 'all';
+$trend = sales_trend($pdo, null, $trendSource);
+$discountMessage = $_SESSION['discount_report_message'] ?? null;
+unset($_SESSION['discount_report_message']);
 
 function report_e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
@@ -48,12 +75,11 @@ $totalOrders = (int)$pdo->query("
     SELECT COUNT(*) FROM orders
 ")->fetchColumn();
 
-// Total revenue from successful payments
+// Total revenue from delivered orders
 $totalRevenue = (float)$pdo->query("
     SELECT COALESCE(SUM(total_amount), 0)
     FROM orders
-    WHERE LOWER(COALESCE(payment_status, '')) 
-    IN ('paid', 'completed', 'success')
+    WHERE status = 'delivered'
 ")->fetchColumn();
 
 // Pending orders
@@ -84,8 +110,7 @@ $stmt = $pdo->prepare("
         SUM(total_amount) AS monthly_sales
     FROM orders
     WHERE YEAR(created_at) = ?
-      AND LOWER(COALESCE(payment_status, ''))
-      IN ('paid', 'completed', 'success')
+      AND status = 'delivered'
     GROUP BY MONTH(created_at)
     ORDER BY MONTH(created_at)
 ");
@@ -131,8 +156,7 @@ $topProductsStmt = $pdo->query("
     FROM order_items oi
     INNER JOIN products p ON p.id = oi.product_id
     INNER JOIN orders o ON o.id = oi.order_id
-    WHERE LOWER(COALESCE(o.payment_status, ''))
-    IN ('paid', 'completed', 'success')
+    WHERE o.status = 'delivered'
     GROUP BY p.id, p.name, p.brand
     ORDER BY total_sold DESC
     LIMIT 5
@@ -177,8 +201,6 @@ $monthLabels = [
 
 $salesData = array_values($monthlySales);
 
-$maxSales = max($salesData) ?: 1;
-
 ?>
 
 <!DOCTYPE html>
@@ -191,7 +213,7 @@ $maxSales = max($salesData) ?: 1;
 
     <link rel="stylesheet" href="style.css">
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 
     <style>
 
@@ -448,8 +470,9 @@ $maxSales = max($salesData) ?: 1;
     <?php include "sidebar.php"; ?>
 
     <main class="admin-main">
+        <?php include "header.php"; ?>
 
-        <div class="reports-container"></div>
+        <div class="reports-container">
 
     <!-- Heading -->
 
@@ -457,16 +480,23 @@ $maxSales = max($salesData) ?: 1;
 
         <div>
             <h2>Reports & Analytics</h2>
-            <p>Monitor your store performance and sales activities.</p>
+            <p>Monitor your store performance and sales activity.</p>
         </div>
 
         <div class="report-date">
-            <strong>Report Period:</strong>
-            January - December <?= report_e($currentYear) ?>
+            Monthly sales <?= report_e($currentYear) ?>
         </div>
 
     </div>
 
+
+    <nav class="report-jumps" aria-label="Report sections">
+        <a href="sales.php">Sales by date</a>
+        <a href="#trend">Sales trend</a>
+        <a href="#inventory">Inventory</a>
+        <a href="#discounts">Discounts</a>
+        <a href="#customer-purchases">Customer purchases</a>
+    </nav>
 
     <!-- Summary Cards -->
 
@@ -480,7 +510,7 @@ $maxSales = max($salesData) ?: 1;
             </div>
 
             <h3>Rs. <?= number_format($totalRevenue, 2) ?></h3>
-            <small>From successful payments</small>
+            <small>From delivered orders</small>
 
         </div>
 
@@ -534,9 +564,13 @@ $maxSales = max($salesData) ?: 1;
 
             <h3>Monthly Sales Overview (<?= report_e($currentYear) ?>)</h3>
 
-            <div class="chart-container">
-                <canvas id="salesChart"></canvas>
-            </div>
+            <?php
+            $revenueRows = [];
+            foreach ($monthLabels as $index => $month) {
+                $revenueRows[] = ['month' => $month, 'revenue' => $salesData[$index]];
+            }
+            require 'revenue_chart.php';
+            ?>
 
         </div>
 
@@ -593,6 +627,48 @@ $maxSales = max($salesData) ?: 1;
 
     </div>
 
+
+    <?php require "trend_panel.php"; ?>
+
+    <section class="report-box section-gap" id="inventory">
+        <h3>Inventory &amp; reorder decisions</h3>
+        <p>The estimate uses units in delivered orders placed in the last 30 calendar days. The reorder point covers seven days of estimated demand plus two spare units. Suggested order quantities bring stock to 14 days of demand plus the same buffer.</p>
+        <div class="table-wrapper">
+            <table class="report-table">
+                <thead><tr><th>Product</th><th>Stock</th><th>Units sold</th><th>Daily average</th><th>Reorder point</th><th>Units to order</th><th>Suggested action</th></tr></thead>
+                <tbody>
+                    <?php foreach ($inventory as $row): ?>
+                        <?php
+                        $units = (int)$row['units'];
+                        $stock = (int)$row['stock'];
+                        $point = reorder_point($units);
+                        $restock = recommended_restock($units, $stock);
+                        $action = $stock === 0 ? 'Out of stock' : 'Stock sufficient';
+                        if ($stock > 0 && $units === 0) {
+                            $action = 'No recent sales';
+                        } elseif ($stock > 0 && $stock <= $point) {
+                            $action = 'Reorder';
+                        }
+                        ?>
+                        <tr>
+                            <th scope="row"><?= report_e($row['name']) ?></th>
+                            <td><?= $stock ?></td>
+                            <td><?= $units ?></td>
+                            <td><?= number_format($units / DEMAND_DAYS, 2) ?></td>
+                            <td><?= $units ? $point : '&mdash;' ?></td>
+                            <td><?= $restock ?: '&mdash;' ?></td>
+                            <td><?= $action ?><?php if ($restock || $stock === 0): ?>
+                                <a class="report-stock-link" href="products.php?edit=<?= (int)$row["id"] ?>">Update stock</a>
+                            <?php endif; ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$inventory): ?><tr><td colspan="7">Add an active product to see inventory decisions.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <?php require "decision_panels.php"; ?>
 
     <!-- Top Selling Products -->
 
@@ -751,84 +827,7 @@ $maxSales = max($salesData) ?: 1;
     </div>
 
 </div>
-
-
-<!-- Sales Chart -->
-
-<script>
-
-const salesLabels = <?= json_encode($monthLabels) ?>;
-const salesValues = <?= json_encode($salesData) ?>;
-
-const ctx = document.getElementById("salesChart");
-
-new Chart(ctx, {
-
-    type: "bar",
-
-    data: {
-
-        labels: salesLabels,
-
-        datasets: [{
-
-            label: "Monthly Revenue (Rs.)",
-
-            data: salesValues,
-
-            backgroundColor: "#f47b20",
-
-            borderRadius: 6,
-
-            barThickness: 25
-
-        }]
-
-    },
-
-    options: {
-
-        responsive: true,
-
-        maintainAspectRatio: false,
-
-        plugins: {
-
-            legend: {
-                display: false
-            }
-
-        },
-
-        scales: {
-
-            y: {
-
-                beginAtZero: true,
-
-                ticks: {
-                    callback: function(value) {
-                        return "Rs. " + value.toLocaleString();
-                    }
-                }
-
-            },
-
-            x: {
-
-                grid: {
-                    display: false
-                }
-
-            }
-
-        }
-
-    }
-
-});
-
-</script>
-
+    </main>
+</div>
 </body>
 </html>

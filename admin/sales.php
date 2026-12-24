@@ -1,4 +1,3 @@
-
 <?php
 /*
 |--------------------------------------------------------------------------
@@ -7,25 +6,20 @@
 |--------------------------------------------------------------------------
 */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once "../auth.php";
 require_once "../database.php";
 require_once "admin_functions.php";
+require_once __DIR__ . '/../demo_sales_config.php';
 
-require_login();
-
-// Only admin can access
-if (($_SESSION["role"] ?? "") !== "admin") {
-    header("Location: ../index.php");
-    exit;
-}
+require_account("admin", "../");
 
 // Date filters
-$startDate = trim($_GET["start_date"] ?? "");
-$endDate = trim($_GET["end_date"] ?? "");
+$startDate = is_string($_GET['start_date'] ?? null) ? trim($_GET['start_date']) : '';
+$endDate = is_string($_GET['end_date'] ?? null) ? trim($_GET['end_date']) : '';
+$source = $_GET['source'] ?? 'all';
+$sourceLabels = ['all' => 'All orders', 'live' => 'Store checkouts'];
+$source = is_string($source) && isset($sourceLabels[$source]) ? $source : 'all';
+$saleLimit = 10;
 
 $error = "";
 
@@ -53,7 +47,7 @@ if ($startDate !== "" && $endDate !== "" && $startDate > $endDate) {
 }
 
 // Build date condition
-$dateCondition = "";
+$dateCondition = report_order_source($source);
 $dateParams = [];
 
 if ($startDate !== "") {
@@ -195,9 +189,9 @@ $stmt = $pdo->prepare("
     WHERE $completedCondition
     $dateCondition
 
-    ORDER BY o.created_at DESC
+    ORDER BY o.created_at DESC, o.id DESC
 
-    LIMIT 10
+    LIMIT $saleLimit
 ");
 
 $stmt->execute($dateParams);
@@ -302,6 +296,14 @@ if ($startDate && $endDate) {
 
                 </div>
 
+                <div class="filter-field">
+                    <label for="source">Order source</label>
+                    <select id="source" name="source">
+                        <?php foreach ($sourceLabels as $key => $label): ?>
+                            <option value="<?= admin_e($key) ?>" <?= $source === $key ? 'selected' : '' ?>><?= admin_e($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
                 <button type="submit" class="sales-filter-btn">
                     Apply Filter
                 </button>
@@ -571,7 +573,7 @@ if ($startDate && $endDate) {
                         <tr>
                             <th>Order Number</th>
                             <th>Customer</th>
-                            <th>Order Date</th>
+                            <th>Order date and time (Nepal)</th>
                             <th>Amount</th>
                             <th>Status</th>
                             <th>Action</th>
@@ -598,7 +600,7 @@ if ($startDate && $endDate) {
 
                                 <td>
                                     <?= admin_e(date(
-                                        "d M Y",
+                                        "d M Y, H:i:s",
                                         strtotime($sale["created_at"])
                                     )) ?>
                                 </td>

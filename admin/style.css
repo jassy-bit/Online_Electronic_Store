@@ -5,14 +5,16 @@
 ========================================== */
 
 :root {
+    color-scheme: light;
+    --sidebar-width: 255px;
     --primary: #f57c00;
-    --primary-dark: #df6b00;
+    --primary-dark: #a94308;
     --black: #171717;
     --dark: #252525;
     --white: #ffffff;
     --background: #f5f6f8;
     --text: #252525;
-    --muted: #777777;
+    --muted: #666;
     --border: #e8e8e8;
     --green: #16a34a;
     --red: #dc2626;
@@ -55,7 +57,8 @@ textarea {
 .admin-main {
     flex: 1;
     min-width: 0;
-    margin-left: 255px;
+    margin-left: var(--sidebar-width);
+    width: calc(100% - var(--sidebar-width));
     display: flex;
     flex-direction: column;
 }
@@ -70,49 +73,64 @@ textarea {
 ========================================== */
 
 .admin-sidebar {
-    width: 255px;
-    background: var(--black);
-    color: white;
-    height: 100vh;
+    width: var(--sidebar-width);
+    min-width: 0;
     position: fixed;
-    top: 0;
-    left: 0;
-    padding: 25px 17px;
+    inset: 0 auto 0 0;
+    z-index: 1000;
     display: flex;
     flex-direction: column;
-    z-index: 100;
+    padding: 25px 17px;
     overflow-y: auto;
+    background: var(--black);
+    color: var(--white);
+}
+
+.admin-sidebar-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 }
 
 .admin-logo {
-    font-size: 27px;
-    font-weight: 800;
+    display: block;
     padding: 5px 12px 25px;
-    border-bottom: 1px solid #383838;
+    font-size: 27px;
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.6px;
 }
 
-.admin-logo span {
-    color: var(--primary);
-}
+.admin-logo span { color: var(--primary); }
 
 .admin-logo small {
     display: block;
     color: #aaa;
     font-size: 10px;
+    font-weight: 600;
     letter-spacing: 3px;
     margin-top: 8px;
 }
 
-.sidebar-nav {
-    padding-top: 20px;
+.admin-menu-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: min-content;
+    border-top: 1px solid #383838;
 }
 
+.admin-menu-content[hidden], .admin-menu-toggle[hidden] { display: none; }
+
+.sidebar-nav { padding: 20px 0 16px; }
+
 .sidebar-heading {
-    color: #888;
-    font-size: 10px;
-    font-weight: bold;
-    letter-spacing: 1.5px;
     margin: 25px 12px 10px;
+    color: #aaa;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
 }
 
 .sidebar-nav a {
@@ -120,24 +138,28 @@ textarea {
     align-items: center;
     gap: 13px;
     padding: 12px 14px;
-    color: #c5c5c5;
+    min-height: 37px;
     border-radius: 7px;
-    margin-bottom: 5px;
+    color: #c5c5c5;
     font-size: 14px;
-    transition: .2s;
 }
 
 .sidebar-nav a span {
-    font-size: 18px;
-    width: 22px;
+    flex: 0 0 22px;
     text-align: center;
+    font-size: 18px;
 }
 
-.sidebar-nav a:hover,
-.sidebar-nav a.active {
+.sidebar-nav a:hover, .sidebar-nav a.active {
     background: var(--primary);
-    color: white;
+    color: var(--black);
 }
+
+.sidebar-nav a.active {
+    font-weight: 700;
+}
+
+.sidebar-nav a.active span { color: inherit; }
 
 .sidebar-bottom {
     margin-top: auto;
@@ -145,20 +167,44 @@ textarea {
     border-top: 1px solid #383838;
 }
 
-.sidebar-bottom a {
+.sidebar-bottom a,
+.sidebar-bottom .logout-link {
     display: block;
     padding: 12px;
     color: #ccc;
     font-size: 14px;
-}
-
-.sidebar-bottom a:hover {
-    color: var(--primary);
+    border-radius: 6px;
 }
 
 .sidebar-bottom .logout-link {
-    color: #ff7777;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    color: #ff8a8a;
 }
+
+.sidebar-bottom a:hover, .sidebar-bottom .logout-link:hover { color: var(--primary); }
+
+.admin-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 12px;
+    background: #fff;
+    border: 1px solid #ccd5df;
+    border-radius: 6px;
+    color: var(--text);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+:focus-visible {
+    outline: 2px solid #a94308;
+    outline-offset: 2px;
+}
+
+.admin-sidebar :focus-visible { outline-color: var(--primary); }
 
 /* ==========================================
    HEADER
@@ -609,9 +655,12 @@ tbody tr:hover {
 }
 
 .btn-dark {
-    background: var(--black);
-    color: white;
+    background: #eef2f7;
+    color: #26364b;
+    border: 1px solid #d8e1eb;
 }
+
+.btn-dark:hover { background: #e3ebf3; }
 
 .btn-danger {
     background: #dc2626;
@@ -677,57 +726,33 @@ tbody tr:hover {
 }
 
 @media(max-width: 768px) {
+    .admin-layout { display: block; }
+
     .admin-sidebar {
-        width: 75px;
-        padding: 20px 8px;
+        position: sticky;
+        top: 0;
+        width: 100%;
+        height: auto;
+        padding: 0 12px;
+        overflow: visible;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
     }
 
-    .admin-logo {
-        font-size: 0;
-        text-align: center;
-        padding: 8px 0 20px;
+    .admin-sidebar-head { min-height: 54px; }
+    .admin-logo { padding: 8px 0; font-size: 21px; }
+    .admin-logo small { display: inline-block; margin-left: 4px; }
+    .admin-menu-content {
+        min-height: 0;
+        max-height: 72vh;
+        max-height: 72dvh;
+        overflow-y: auto;
     }
 
-    .admin-logo:first-letter {
-        font-size: 25px;
-    }
-
-    .admin-logo small,
-    .sidebar-heading,
-    .sidebar-nav a:not(.active) {
-        font-size: 0;
-    }
-
-    .sidebar-nav a {
-        justify-content: center;
-        padding: 13px 5px;
-    }
-
-    .sidebar-nav a span {
-        font-size: 19px;
-    }
-
-    .sidebar-bottom a {
-        font-size: 0;
-        text-align: center;
-    }
-
-    .admin-main {
-        margin-left: 75px;
-    }
-
-    .dashboard-content {
-        padding: 18px;
-    }
-
-    .admin-header {
-        padding: 15px;
-    }
-
-    .admin-profile strong,
-    .admin-profile small {
-        display: none;
-    }
+    .admin-main { margin-left: 0; width: 100%; }
+    .dashboard-content { padding: 15px; }
+    .admin-header { min-height: 58px; padding: 10px 15px; }
+    .admin-profile small { display: none; }
 }
 
 @media(max-width: 500px) {
@@ -753,8 +778,6 @@ tbody tr:hover {
         font-size: 17px;
     }
 }
-
-*Customer management CSS
 
 /* ==========================================
    CUSTOMER MANAGEMENT
@@ -1832,3 +1855,28 @@ tbody tr:hover {
         flex-wrap: wrap;
     }
 }
+
+.revenue-chart{display:grid;gap:8px;margin-top:14px}
+.revenue-row{display:grid;grid-template-columns:35px minmax(20px,1fr) minmax(80px,auto);gap:8px;align-items:center;font-size:12px}
+.revenue-row meter{width:100%;height:14px}
+.revenue-row meter::-webkit-meter-optimum-value{background:#c2410c}
+
+.report-jumps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.report-jumps a,.report-action{padding:8px 12px;border:1px solid #d9e0e9;border-radius:5px;background:#fff;color:#244466;font:600 14px Arial,sans-serif}
+.report-jumps a:hover,.report-action:hover{background:#eef4fa}
+.report-action{cursor:pointer;white-space:nowrap}
+.report-metrics{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.report-metrics div{min-width:145px;flex:1;padding:12px;background:#f4f7fa;border-radius:6px}
+.report-metrics dt{color:#405166;font-size:13px}
+.report-metrics dd{margin:6px 0 0;font-weight:700;color:#233a54}
+.report-notice{padding:10px 12px;border-radius:5px}
+.report-notice.success{background:#e6f7ed;color:#14532d}
+.report-notice.error{background:#fff0e7;color:#852f16}
+.report-table caption{text-align:left;padding:8px 0;font-weight:600}
+.sales-trend-chart{display:block;width:100%;height:220px}
+.trend-legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 12px;font-size:13px}
+.trend-legend span::before{display:inline-block;width:12px;height:3px;margin:0 5px 3px 0;background:#245789;content:""}
+.trend-legend span+span::before{background:#b64a12}
+
+.report-stock-link{display:block;width:fit-content;margin-top:4px;color:#244466;text-decoration:underline}
+.dashboard-report-links{margin:12px 0 0}

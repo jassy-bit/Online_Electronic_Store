@@ -1,0 +1,11 @@
+
+.fa-solid,.fas{font-style:normal}
+.fa-gauge::before,.fa-warehouse::before,.fa-box::before,.fa-store::before{content:'\25AA'}
+.fa-plus-circle::before{content:'+'}
+.fa-bars::before{content:'\2630'}
+.fa-star::before{content:'\2605'}
+.fa-check-circle::before,.fa-thumbs-up::before{content:'\2713'}
+.fa-exclamation-circle::before,.fa-thumbs-down::before{content:'!'}
+.fa-search::before{content:'\2315'}
+.fa-filter::before{content:'\2637'}
+.fa-trash::before{content:'\00D7'}

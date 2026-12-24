@@ -1,54 +1,27 @@
 
 <?php
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . "/../auth.php";
 
 require_once __DIR__ . "/../database.php";
 
-// Check login
-if (!isset($_SESSION["user_id"])) {
-    header("Location: ../login.php");
-    exit;
+require_account("supplier", "../");
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 }
 
-// Check supplier role
-if (($_SESSION["role"] ?? "") !== "supplier") {
-
-    if (($_SESSION["role"] ?? "") === "admin") {
-        header("Location: ../admin/dashboard.php");
-    } else {
-        header("Location: ../index.php");
-    }
-
-    exit;
-}
-
-$supplier_id = (int) $_SESSION["user_id"];
-
-// Fetch supplier details
 $stmt = $pdo->prepare("
-    SELECT id, name, email, phone, status, role
-    FROM users
-    WHERE id = ? AND role = 'supplier'
-    LIMIT 1
+    SELECT s.id, u.name, u.email, u.phone
+    FROM suppliers s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.user_id = ? AND s.status = 'active'
 ");
-
-$stmt->execute([$supplier_id]);
-
-// IMPORTANT: Assign query result to $supplier
-$supplier = $stmt->fetch(PDO::FETCH_ASSOC);
-
-// Verify supplier exists
+$stmt->execute([$_SESSION["user_id"]]);
+$supplier = $stmt->fetch();
 if (!$supplier) {
-    die("Supplier account not found. Check your users table and session.");
+    http_response_code(403);
+    exit("Your supplier profile is unavailable. Contact the administrator.");
 }
-
-// Check account status
-if (($supplier["status"] ?? "") !== "active") {
-    die("Your supplier account is not active. Contact administrator.");
-}
+$supplier_id = (int)$supplier["id"];
 
 // HTML escaping function
 function supplier_e($value) {

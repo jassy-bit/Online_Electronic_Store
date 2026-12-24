@@ -1,6 +1,7 @@
 
 <?php
 require_once "supplier_auth.php";
+require_once __DIR__ . "/../inventory_analytics.php";
 
 $errors = [];
 $message = "";
@@ -88,6 +89,7 @@ $sql .= " ORDER BY stock ASC, name ASC";
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$demandByProduct = array_column(inventory_report($pdo, supplierId: $supplier_id), 'units', 'id');
 
 require_once "header.php";
 ?>
@@ -95,7 +97,7 @@ require_once "header.php";
 <div class="page-heading">
     <div>
         <h1>Stock Management</h1>
-        <p>Monitor and update your product inventory.</p>
+        <p>Update your stock and review reorder suggestions based on the last 30 days of delivered sales.</p>
     </div>
 </div>
 
@@ -140,6 +142,8 @@ require_once "header.php";
                     <th>Price</th>
                     <th>Available Stock</th>
                     <th>Inventory Status</th>
+                    <th>Units Sold</th>
+                    <th>Suggested Reorder</th>
                     <th>Update Stock</th>
                 </tr>
             </thead>
@@ -152,11 +156,13 @@ require_once "header.php";
 
                     <?php
                     $quantity = (int)$product["stock"];
+                    $recentSales = $demandByProduct[$product["id"]] ?? null;
+                    $restock = recommended_restock((int)$recentSales, $quantity);
 
                     if ($quantity === 0) {
                         $stockStatus = "Out of Stock";
                         $stockClass = "status-inactive";
-                    } elseif ($quantity <= 5) {
+                    } elseif ($restock > 0 || $quantity <= 5) {
                         $stockStatus = "Low Stock";
                         $stockClass = "status-pending";
                     } else {
@@ -191,10 +197,22 @@ require_once "header.php";
                             </span>
                         </td>
 
+                        <td><?= $recentSales === null ? '&mdash;' : (int)$recentSales ?></td>
                         <td>
-
+                            <?php if ($restock > 0): ?>
+                                <?= $restock ?> <?= $restock === 1 ? 'unit' : 'units' ?>
+                            <?php elseif ($recentSales === null): ?>
+                                &mdash;
+                            <?php elseif ((int)$recentSales === 0): ?>
+                                No recent sales
+                            <?php else: ?>
+                                No reorder needed
+                            <?php endif; ?>
+                        </td>
+                        <td>
                             <form method="POST"
                                   style="display:flex;gap:7px;min-width:180px;">
+                    <?= csrf_field() ?>
 
                                 <input type="hidden"
                                        name="product_id"
@@ -225,7 +243,7 @@ require_once "header.php";
             <?php else: ?>
 
                 <tr>
-                    <td colspan="6">
+                    <td colspan="8">
                         <div class="empty-state">
                             <i class="fa-solid fa-warehouse"></i>
                             <p>No inventory records found.</p>

@@ -1,851 +1,93 @@
-.ed-header {
-    margin-bottom: 0;
+
+.ed-header{background:#fff;color:#333;font:500 15px/1.4 Arial,Helvetica,sans-serif;border-bottom:1px solid #e6e6e6;box-shadow:0 2px 8px #0000000a}
+.ed-header a{color:inherit;text-decoration:none}
+.ed-header :focus-visible{outline:2px solid #cf4e00;outline-offset:2px}
+.ed-container{width:94%;max-width:1450px;margin:0 auto}
+.ed-header-inner{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr) auto;gap:25px;align-items:center;min-height:85px}
+.ed-logo{font-size:28px;font-weight:500;color:#555!important;letter-spacing:-1px;white-space:nowrap}
+.ed-logo span{color:#ff6600;font-weight:700}
+.ed-search-form{display:flex;min-width:0;height:46px;background:#f3f5f8;border:1px solid #e1e4e8;border-radius:3px;overflow:hidden}
+.ed-search-form input{flex:1;min-width:0;padding:0 17px;border:0;background:transparent;font:inherit;color:#222}
+.ed-search-form button{width:52px;flex-shrink:0;border:0;background:#ff6600;color:#fff;font-size:21px;cursor:pointer}
+.ed-search-form button:hover{background:#e95700}
+.ed-header-right{display:flex;gap:16px;align-items:center;justify-content:flex-end;white-space:nowrap}
+.ed-text-button{padding:0;border:0;color:inherit;background:transparent;cursor:pointer;font:inherit}
+.ed-header-right a:hover,.ed-text-button:hover,.ed-navigation a:hover{color:#d85300}
+.ed-cart-count{background:#fff0e6;color:#8c3400;border-radius:10px;padding:1px 5px}
+.ed-welcome{background:#fff8ef;padding:9px 0;font-size:13px;border-top:1px solid #eee}
+.ed-welcome .ed-container{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;overflow-wrap:anywhere}
+.ed-welcome strong,.ed-welcome a{color:#b84700}
+.ed-welcome a{font-weight:700}
+.ed-welcome a:hover{text-decoration:underline}
+.ed-welcome-role{color:#555}
+.ed-navigation{border-top:1px solid #eee}
+.ed-navigation{position:relative;z-index:20;background:#fff}
+.ed-navigation-inner,.ed-submenu{list-style:none;margin:0;padding:0}
+.ed-navigation-inner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;min-height:52px;gap:0 3px}
+.ed-menu-item{position:relative;min-width:0}
+.ed-menu-item > a,.ed-menu-disclosure > summary{
+    display:flex;align-items:center;justify-content:space-between;gap:7px;
+    padding:14px 8px;font-size:14px;line-height:1.35;color:#333
 }
-
-.ed-navigation {
-    margin-bottom: 0;
+.ed-menu-disclosure > summary{cursor:pointer;list-style:none}
+.ed-menu-disclosure > summary::-webkit-details-marker{display:none}
+.ed-menu-disclosure > summary::after{
+    content:"";width:6px;height:6px;flex:none;border-right:1px solid currentColor;border-bottom:1px solid currentColor;
+    transform:rotate(45deg);margin-top:-3px
 }
-
-.orders-container h2 {
-    margin-top: 5px;
+.ed-menu-disclosure > summary:hover,.ed-menu-disclosure[open] > summary{color:#c94b00}
+.ed-menu-disclosure:not([open]) > .ed-submenu{display:none}
+.ed-menu-column-label{display:none}
+.ed-submenu .ed-menu-item > a,.ed-submenu .ed-menu-disclosure > summary{
+    padding:10px 12px;white-space:normal
 }
-/* =========================================
-   HEADER TEXT SIZE FIX
-========================================= */
-
-.ed-header-right{
-    display:flex;
-    align-items:center;
-    justify-content:flex-end;
-    gap:12px;
+.ed-submenu .ed-menu-item > a:hover,.ed-submenu summary:hover,.ed-submenu .ed-menu-disclosure[open] > summary{
+    background:#fff4eb
 }
-
-
-.ed-account,
-.ed-header-right{
-    display:flex;
-    align-items:center;
-    gap:10px; /* reduced from 22px */
-}
-
-.ed-orders{
-    margin:0;
-    padding:0 4px;
-}
-
-
-.ed-account:hover,
-.ed-orders:hover {
-    color: #ff6600;
-}
-
-/* Logo */
-.ed-logo {
-    font-size: 30px;
-    font-weight: 600;
-}
-
-/* Navigation text */
-.ed-navigation-inner > a,
-.ed-navigation-inner .ed-nav-link,
-.ed-navigation-inner > li > a {
-    font-size: 15px;
-    font-weight: 500;
-}
-
-/* =========================================================
-   ELECTRODEALS NAVBAR CSS
-========================================================= */
-
-* {
-    box-sizing: border-box;
-}
-
-.ed-container {
-    width: 94%;
-    max-width: 1450px;
-    margin: 0 auto;
-}
-
-
-/* ==========================================
-   HEADER
-========================================== */
-
-.ed-header {
-    width: 100%;
-    background: #ffffff;
-    border-bottom: 1px solid #e5e5e5;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-}
-
-.ed-header-inner {
-    display: grid;
-    grid-template-columns: 240px 1fr auto;
-    align-items: center;
-    gap: 25px;
-    min-height: 85px;
-}
-
-/* ==========================================
-   LOGO
-========================================== */
-
-.ed-logo {
-    font-size: 38px;
-    font-weight: 300;
-    text-decoration: none;
-    color: #444;
-    display: flex;
-    align-items: center;
-}
-
-.ed-logo span {
-    color: #ff6600;
-    font-weight: 700;
-}
-
-/* ==========================================
-   SEARCH
-========================================== */
-
-.ed-search-wrapper {
-    width: 100%;
-}
-
-.ed-search-form {
-    display: flex;
-    width: 100%;
-    height: 56px;
-    background: #f5f5f7;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    overflow: hidden;
-}
-
-.ed-search-form input {
-    flex: 1;
-    border: none;
-    background: transparent;
-    padding: 0 22px;
-    font-size: 17px;
-    outline: none;
-}
-
-.ed-search-form button {
-    width: 70px;
-    border: none;
-    background: #ff6600;
-    color: #fff;
-    font-size: 20px;
-    cursor: pointer;
-    transition: 0.3s;
-}
-
-.ed-search-form button:hover {
-    background: #e55b00;
-}
-
-/* ==========================================
-   RIGHT MENU
-========================================== */
-
-.ed-header-right {
-    display: flex;
-    align-items: center;
-    gap: 25px;
-}
-
-.ed-account,
-.ed-orders {
-    text-decoration: none;
-    color: #111;
-    font-size: 15px;
-    font-weight: 500;
-    transition: 0.3s;
-}
-
-.ed-account:hover,
-.ed-orders:hover {
-    color: #ff6600;
-}
-
-.ed-cart {
-    font-size: 34px;
-    color: #111;
-    text-decoration: none;
-    transition: 0.3s;
-}
-
-.ed-cart:hover {
-    color: #ff6600;
-}
-
-
-/* =========================================================
-   LOGO
-========================================================= */
-
-.ed-logo {
-    font-size: 28px;
-
-    font-weight: 500;
-
-    color: #555;
-
-    letter-spacing: -1px;
-
-    white-space: nowrap;
-
-    text-decoration: none;
-}
-
-.ed-logo span {
-    color: #ff6600;
-
-    font-weight: 700;
-}
-
-
-/* =========================================================
-   SEARCH
-========================================================= */
-
-.ed-search-wrapper {
-    width: 100%;
-}
-
-.ed-search-form {
-    width: 100%;
-
-    height: 46px;
-
-    display: flex;
-
-    background: #f3f5f8;
-
-    border: 1px solid #e1e4e8;
-
-    border-radius: 3px;
-
-    overflow: hidden;
-}
-
-.ed-search-form input {
-    flex: 1;
-
-    min-width: 0;
-
-    border: none;
-
-    outline: none;
-
-    background: transparent;
-
-    padding: 0 17px;
-
-    font-size: 14px;
-
-    color: #222;
-}
-
-.ed-search-form input::placeholder {
-    color: #777;
-}
-
-.ed-search-form button {
-    width: 52px;
-
-    flex-shrink: 0;
-
-    border: none;
-
-    background: #ff6600;
-
-    color: #ffffff;
-
-    cursor: pointer;
-
-    font-size: 21px;
-}
-
-.ed-search-form button:hover {
-    background: #e95700;
-}
-
-
-/* =========================================================
-   HEADER RIGHT
-========================================================= */
-
-.ed-header-right {
-    min-width: 0;
-
-    display: flex;
-
-    justify-content: flex-end;
-
-    align-items: center;
-
-    gap: 15px;
-}
-
-.ed-account {
-    display: flex;
-
-    align-items: center;
-
-    gap: 5px;
-
-    font-size: 13px;
-
-    color: #333;
-
-    text-decoration: none;
-
-    white-space: nowrap;
-
-    cursor: pointer;
-}
-
-.ed-account:hover {
-    color: #ff6600;
-}
-
-.ed-account-arrow {
-    font-size: 10px;
-
-    color: #888;
-}
-
-.ed-cart {
-    font-size: 24px;
-
-    color: #222;
-
-    text-decoration: none;
-
-    flex-shrink: 0;
-}
-
-.ed-cart:hover {
-    color: #ff6600;
-}
-
-
-/* =========================================================
-   NAVIGATION
-========================================================= */
-
-.ed-navigation {
-    width: 100%;
-
-    background: #ffffff;
-
-    border-bottom: 1px solid #e6e6e6;
-}
-
-.ed-navigation-inner {
-    min-height: 52px;
-
-    display: flex;
-
-    align-items: center;
-
-    justify-content: space-between;
-
-    gap: 4px;
-
-    overflow: visible;
-}
-.ed-navigation {
-    position: relative;
-    z-index: 1000;
-}
-
-.ed-navigation-inner {
-    overflow: visible;
-}
-
-.ed-navigation-inner::-webkit-scrollbar {
-    display: none;
-}
-
-.ed-navigation a {
-    flex-shrink: 0;
-
-    color: #333;
-
-    text-decoration: none;
-
-    font-size: 14px;
-
-    font-weight: 500;
-
-    padding: 17px 9px;
-
-    white-space: nowrap;
-
-    transition: 0.2s;
-}
-
-.ed-navigation a:hover {
-    color: #ff6600;
-}
-
-.ed-nav-arrow {
-    margin-left: 3px;
-
-    font-size: 11px;
-
-    color: #888;
-}
-
-
-/* =========================================================
-   WELCOME BAR
-========================================================= */
-
-.ed-welcome {
-    width: 100%;
-
-    background: #fff8ef;
-
-    padding: 9px 0;
-
-    font-size: 13px;
-
-    border-bottom: 1px solid #eeeeee;
-}
-
-.ed-welcome strong {
-    color: #ff6600;
-}
-
-.ed-welcome a {
-    color: #ff6600;
-
-    font-weight: bold;
-
-    margin-left: 12px;
-
-    text-decoration: none;
-}
-
-.ed-welcome a:hover {
-    text-decoration: underline;
-}
-
-
-/* =========================================================
-   LARGE TABLET
-========================================================= */
-
-@media (max-width: 1200px) {
-
-    .ed-container {
-        width: 95%;
+.ed-submenu .ed-menu-view-all{font-weight:700;color:#333}
+@media(min-width:1050px){
+    .ed-navigation-inner > .ed-menu-item:first-child > a{padding-left:0}
+    .ed-menu-root > .ed-submenu{
+        display:grid;grid-template-columns:repeat(var(--ed-columns,1),minmax(0,1fr));align-items:start;
+        position:absolute;top:100%;left:var(--ed-panel-offset,0px);z-index:2;
+        width:min(calc(var(--ed-columns,1) * 184px),calc(100vw - 20px));min-width:194px;
+        padding:8px 12px 12px;background:#fff;border:1px solid #e7e7e7;border-top:2px solid #ff6600;
+        border-radius:3px;box-shadow:0 6px 16px #0002
     }
-
-    .ed-header-inner {
-        grid-template-columns:
-            165px
-            minmax(0, 1fr)
-            210px;
-
-        gap: 18px;
+    .ed-menu-root > .ed-submenu > .ed-menu-overview{
+        grid-column:1/-1;border-bottom:1px solid #eee;margin-bottom:5px
     }
-
-    .ed-logo {
-        font-size: 24px;
+    .ed-menu-group > summary,.ed-menu-mobile-label{display:none}
+    .ed-menu-column-label{display:inline}
+    .ed-menu-group .ed-menu-overview > a{font-size:14px;padding-bottom:6px}
+    .ed-menu-group .ed-submenu > .ed-menu-item:not(.ed-menu-overview) > a{font-size:13px;padding-block:7px}
+}
+@media(max-width:1049px){
+    .ed-menu-disclosure[open] > summary::after{transform:rotate(225deg)}
+    .ed-navigation-inner{
+        flex-wrap:nowrap;justify-content:flex-start;min-height:0;overflow-x:auto;
+        overscroll-behavior-inline:contain;scrollbar-width:thin
     }
-
-    .ed-account {
-        font-size: 12px;
+    .ed-navigation-inner > .ed-menu-item{position:static;flex:none;white-space:nowrap}
+    .ed-menu-item > a,.ed-menu-disclosure > summary{min-height:43px;padding:10px 12px}
+    .ed-menu-root[open] > summary{background:#fff4eb}
+    .ed-menu-root > .ed-submenu{
+        position:absolute;top:100%;left:3%;right:3%;z-index:2;max-height:min(60vh,480px);
+        margin:0;overflow-y:auto;background:#fff;border:1px solid #e7e7e7;border-top:2px solid #ff6600;
+        box-shadow:0 6px 16px #0002
     }
-
-    .ed-navigation-inner {
-        justify-content: flex-start;
-    }
-
-    .ed-navigation a {
-        font-size: 13px;
-
-        padding: 16px 8px;
-    }
+    .ed-submenu{margin-left:12px;border-left:2px solid #f2d5c2}
+    .ed-submenu .ed-menu-item + .ed-menu-item{border-top:1px solid #f0f0f0}
+}
+.ed-toast{position:fixed;bottom:22px;right:22px;max-width:calc(100% - 44px);border-radius:6px;background:#222;color:#fff;padding:13px 18px;z-index:100;opacity:0;pointer-events:none;transition:opacity .2s}
+.ed-toast.show{opacity:1}
+.ed-toast.err,.cart-warning{background:#fff1ed;color:#8d2c16}
+.cart-warning{padding:5px 8px;border-radius:6px;font-size:.85rem}
+@media(max-width:680px){
+    .ed-header-inner{min-height:0;padding:11px 0;grid-template-columns:auto 1fr;gap:10px}
+    .ed-header-right{gap:9px;font-size:12px}
+    .ed-logo{font-size:23px}
+    .ed-search-form{grid-area:2/1/3/3;height:40px}
 }
 
-
-/* =========================================================
-   TABLET
-========================================================= */
-
-@media (max-width: 900px) {
-
-    .ed-header-inner {
-        grid-template-columns:
-            auto
-            minmax(0, 1fr)
-            auto;
-
-        min-height: 75px;
-
-        gap: 15px;
-    }
-
-    .ed-header-right {
-        gap: 10px;
-    }
-
-    .ed-logo {
-        font-size: 23px;
-    }
-
-    .ed-search-form {
-        height: 44px;
-    }
-
-    .ed-navigation-inner {
-        justify-content: flex-start;
-    }
-}
-
-
-/* =========================================================
-   MOBILE
-========================================================= */
-
-@media (max-width: 600px) {
-
-    .ed-container {
-        width: 94%;
-    }
-
-    .ed-header-inner {
-        display: flex;
-
-        flex-direction: column;
-
-        align-items: stretch;
-
-        padding: 14px 0;
-
-        gap: 10px;
-    }
-
-    .ed-logo {
-        text-align: center;
-
-        font-size: 25px;
-    }
-
-    .ed-search-wrapper {
-        width: 100%;
-    }
-
-    .ed-search-form {
-        height: 44px;
-    }
-
-    .ed-search-form input {
-        font-size: 13px;
-    }
-
-    .ed-search-form button {
-        width: 48px;
-    }
-
-    .ed-header-right {
-        justify-content: center;
-
-        width: 100%;
-    }
-
-    .ed-navigation-inner {
-        min-height: 50px;
-
-        justify-content: flex-start;
-    }
-
-    .ed-navigation a {
-        font-size: 12px;
-
-        padding: 15px 8px;
-    }
-
-    .ed-welcome {
-        font-size: 12px;
-    }
-}
-
-
-/* =========================================================
-   VERY SMALL MOBILE
-========================================================= */
-
-@media (max-width: 380px) {
-
-    .ed-logo {
-        font-size: 22px;
-    }
-
-    .ed-account {
-        font-size: 11px;
-    }
-
-    .ed-cart {
-        font-size: 21px;
-    }
-
-    .ed-navigation a {
-        font-size: 11px;
-
-        padding-left: 7px;
-        padding-right: 7px;
-    }
-}
-/* =========================================================
-   AUDIO DROPDOWN
-========================================================= */
-
-.ed-nav-dropdown {
-    position: relative;
-    display: flex;
-    align-items: center;
-    height: 52px;
-    flex-shrink: 0;
-}
-
-.ed-nav-dropdown > a {
-    display: flex;
-    align-items: center;
-    height: 100%;
-}
-
-/* Dropdown menu */
-
-.ed-dropdown-menu {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-
-    min-width: 190px;
-
-    background: #ffffff;
-
-    border: 1px solid #e5e5e5;
-    border-radius: 5px;
-
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.12);
-
-    padding: 6px 0;
-
-    z-index: 99999;
-}
-
-/* Show dropdown on hover */
-
-.ed-nav-dropdown:hover .ed-dropdown-menu,
-.ed-nav-dropdown:focus-within .ed-dropdown-menu {
-    display: block;
-}
-
-/* Dropdown links */
-
-.ed-dropdown-menu a {
-    display: block;
-
-    padding: 11px 15px;
-
-    font-size: 13px;
-
-    color: #333333;
-
-    text-decoration: none;
-
-    white-space: nowrap;
-}
-
-.ed-dropdown-menu a:hover {
-    background: #fff0e6;
-    color: #ff6600;
-}
-/* Main dropdown */
-.ed-nav-dropdown {
-    position: relative;
-}
-
-.ed-dropdown-menu {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    min-width: 220px;
-    background: #ffffff;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
-    z-index: 2000;
-}
-
-/* Show main dropdown on hover */
-.ed-nav-dropdown:hover > .ed-dropdown-menu {
-    display: block;
-}
-
-/* Dropdown links */
-.ed-dropdown-link {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 15px;
-    color: #222;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.ed-dropdown-link:hover,
-.ed-sub-dropdown-menu a:hover {
-    background: #f47721;
-    color: #ffffff;
-}
-
-/* Nested dropdown */
-.ed-sub-dropdown {
-    position: relative;
-}
-
-.ed-sub-dropdown-menu {
-    display: none;
-    position: absolute;
-    top: 0;
-    left: 100%;
-    min-width: 230px;
-    background: #ffffff;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
-    z-index: 2001;
-}
-
-/* Show nested dropdown on hover */
-.ed-sub-dropdown:hover > .ed-sub-dropdown-menu {
-    display: block;
-}
-
-.ed-sub-dropdown-menu a {
-    display: block;
-    padding: 11px 15px;
-    color: #222;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-
-/* Main Laptop menu */
-.ed-dropdown {
-    position: relative;
-    list-style: none;
-}
-
-/* Remove all default bullets */
-.ed-dropdown,
-.ed-dropdown-menu,
-.ed-submenu,
-.ed-submenu-menu {
-    list-style: none;
-    margin: 0;
-}
-
-/* Main dropdown */
-.ed-dropdown-menu {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    min-width: 210px;
-    background: #ffffff;
-    padding: 8px 0;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
-    border-radius: 5px;
-    z-index: 999;
-}
-
-/* Show dropdown on hover */
-.ed-dropdown:hover > .ed-dropdown-menu {
-    display: block;
-}
-
-/* Brand submenu */
-.ed-submenu {
-    position: relative;
-}
-
-/* Brand links */
-.ed-submenu > a {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-/* Third-level dropdown */
-.ed-submenu-menu {
-    display: none;
-    position: absolute;
-    top: 0;
-    left: 100%;
-    min-width: 210px;
-    background: #ffffff;
-    padding: 8px 0;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
-    border-radius: 5px;
-    z-index: 1000;
-}
-
-/* Show product series on brand hover */
-.ed-submenu:hover > .ed-submenu-menu {
-    display: block;
-}
-
-/* Main dropdown and submenu links */
-.ed-dropdown-menu li a,
-.ed-submenu-menu li a {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 15px;
-    color: #222222;
-    text-decoration: none;
-    white-space: nowrap;
-    font-size: 14px;
-    transition: all 0.2s ease;
-}
-
-/* Hover effect */
-.ed-dropdown-menu li a:hover,
-.ed-submenu-menu li a:hover {
-    background: #f5f5f5;
-    color: #f58220;
-}
-
-/* Arrow styling */
-.ed-submenu > a span {
-    font-size: 18px;
-    color: #777777;
-    margin-left: 15px;
-}
-
-/* Remove default list indentation */
-.ed-dropdown-menu,
-.ed-submenu-menu {
-    padding-left: 0;
-}
-
-/* Keep Laptop navigation bullet-free */
-.ed-dropdown {
-    padding-left: 0;
-}
-
-/* Ensure dropdown stays above page content */
-.ed-dropdown-menu,
-.ed-submenu-menu {
-    z-index: 9999;
-}
-
+.product-no-photo{display:grid;place-items:center;width:100%;height:100%;min-height:56px;padding:8px;background:#f4f4f4;color:#5c5c5c;font:500 12px/1.35 Arial,sans-serif;text-align:center}

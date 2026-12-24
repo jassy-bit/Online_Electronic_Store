@@ -1,0 +1,6 @@
+<FilesMatch "\.(sql|md)$">
+    Require all denied
+</FilesMatch>
+
+# Enable the eSewa test gateway for this local store.
+SetEnv STORE_ESEWA_SANDBOX 1

@@ -1,9 +1,6 @@
 
 <?php
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . "/auth.php";
 
 require_once "database.php";
 require_once "validation.php";
@@ -18,14 +15,15 @@ $role = "customer";
 
 // Get registration form data
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 
-    $name = clean_input($_POST["name"] ?? "");
-    $email = strtolower(clean_input($_POST["email"] ?? ""));
-    $phone = clean_input($_POST["phone"] ?? "");
-    $address = clean_input($_POST["address"] ?? "");
+    $name = clean_input((string)filter_input(INPUT_POST, "name"));
+    $email = strtolower(clean_input((string)filter_input(INPUT_POST, "email")));
+    $phone = clean_input((string)filter_input(INPUT_POST, "phone"));
+    $address = clean_input((string)filter_input(INPUT_POST, "address"));
 
-    $password = $_POST["password"] ?? "";
-    $confirm_password = $_POST["confirm_password"] ?? "";
+    $password = (string)filter_input(INPUT_POST, "password");
+    $confirm_password = (string)filter_input(INPUT_POST, "confirm_password");
 
     $requested_role = $_POST["role"] ?? "customer";
 
@@ -369,8 +367,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 </head>
 
-<body class="auth-page">
+<body class="auth-layout">
 
+
+<main class="auth-page">
 <div class="auth-container">
 
     <div class="auth-card">
@@ -404,6 +404,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <?php endif; ?>
 
         <form method="POST" action="" novalidate>
+                    <?= csrf_field() ?>
 
             <!-- FULL NAME -->
 
@@ -622,6 +623,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     </div>
 
 </div>
+</main>
 
 </body>
 </html>

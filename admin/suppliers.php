@@ -35,6 +35,7 @@ if (!empty($_SESSION["supplier_error"])) {
 ------------------------------------------------------- */
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 
     if (
         !isset($_POST["csrf_token"]) ||
@@ -56,7 +57,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $email = strtolower(trim($_POST["email"] ?? ""));
             $phone = trim($_POST["phone"] ?? "");
             $address = trim($_POST["address"] ?? "");
-            $password = $_POST["password"] ?? "";
+            $password = (string)filter_input(INPUT_POST, "password");
 
             if (
                 $name === "" || $company === "" ||
@@ -420,9 +421,11 @@ if ($viewId > 0 && $selectedSupplier) {
     $supplierProducts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
+$adminTitle = 'Suppliers';
 include "top.php";
 include "header.php";
 ?>
+<div class="dashboard-content">
 
 <div class="admin-page-heading">
     <div>
@@ -828,4 +831,5 @@ include "header.php";
 
 <?php endif; ?>
 
+</div>
 <?php include "footer.php"; ?>

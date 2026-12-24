@@ -6,21 +6,12 @@
 |--------------------------------------------------------------------------
 */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once "../auth.php";
 require_once "../database.php";
 require_once "admin_functions.php";
 
 // Only admin can access this page
-require_login();
-
-if (($_SESSION["role"] ?? "") !== "admin") {
-    header("Location: ../index.php");
-    exit;
-}
+require_account("admin", "../");
 
 // Escape output
 function category_e($value) {
@@ -32,6 +23,7 @@ $error = "";
 
 // Handle form submissions
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    check_csrf();
 
     $action = $_POST["action"] ?? "";
 
@@ -421,6 +413,7 @@ $totalProducts = array_sum(array_column($categories, "product_count"));
             <h3>Add New Category</h3>
 
             <form method="POST" class="category-form">
+                    <?= csrf_field() ?>
 
                 <input type="hidden" name="action" value="add">
 
@@ -504,6 +497,7 @@ $totalProducts = array_sum(array_column($categories, "product_count"));
                                     <!-- Delete -->
                                     <form method="POST"
                                           onsubmit="return confirm('Are you sure you want to delete this category?');">
+                    <?= csrf_field() ?>
 
                                         <input type="hidden" name="action" value="delete">
 
@@ -559,6 +553,7 @@ $totalProducts = array_sum(array_column($categories, "product_count"));
         <h3 style="margin-bottom:20px;">Edit Category</h3>
 
         <form method="POST">
+                    <?= csrf_field() ?>
 
             <input type="hidden" name="action" value="edit">
 

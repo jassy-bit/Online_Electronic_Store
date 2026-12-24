@@ -1,4 +1,3 @@
-
 <?php
 /*
 |--------------------------------------------------------------------------
@@ -6,21 +5,11 @@
 |--------------------------------------------------------------------------
 */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once "../auth.php";
 require_once "../database.php";
 require_once "admin_functions.php";
 
-require_login();
-
-// Admin access only
-if (($_SESSION["role"] ?? "") !== "admin") {
-    header("Location: ../index.php");
-    exit;
-}
+require_account("admin", "../");
 
 function activity_e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
@@ -28,42 +17,32 @@ function activity_e($value) {
 
 /*
 |--------------------------------------------------------------------------
-| CREATE ACTIVITY TABLE IF NOT EXISTS
-|--------------------------------------------------------------------------
-*/
-
-$pdo->exec("
-    CREATE TABLE IF NOT EXISTS admin_activity (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        admin_id INT NULL,
-        admin_name VARCHAR(150) NOT NULL,
-        action VARCHAR(100) NOT NULL,
-        description TEXT NULL,
-        ip_address VARCHAR(45) NULL,
-        user_agent TEXT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-");
-
-/*
-|--------------------------------------------------------------------------
 | SEARCH AND FILTER
 |--------------------------------------------------------------------------
 */
 
-$search = trim($_GET["search"] ?? "");
-$filter = trim($_GET["action"] ?? "");
+$search = trim((string)filter_input(INPUT_GET, "search"));
+$filter = trim((string)filter_input(INPUT_GET, "action"));
 
 $allowedFilters = [
+    "Update Order Status",
+    "Apply Discount",
+    "Approve Supplier",
+    "Reject Supplier",
+    "Approve Review",
+    "Reject Review",
+    "Delete Review",
     "Login",
     "Logout",
     "Add Product",
     "Update Product",
     "Delete Product",
     "Add Customer",
-    "Update Customer",
-    "Delete Customer",
-    "Update Order",
+    "Customer Updated",
+    "Customer Status Changed",
+    "Add Supplier",
+    "Update Supplier",
+    "Supplier Status",
     "Other"
 ];
 
@@ -72,10 +51,10 @@ $params = [];
 
 if ($search !== "") {
     $where[] = "(
-        admin_name LIKE ?
-        OR action LIKE ?
-        OR description LIKE ?
-        OR ip_address LIKE ?
+        u.name LIKE ?
+        OR a.action LIKE ?
+        OR a.description LIKE ?
+        OR a.ip_address LIKE ?
     )";
 
     $keyword = "%" . $search . "%";
@@ -87,7 +66,7 @@ if ($search !== "") {
 }
 
 if ($filter !== "" && in_array($filter, $allowedFilters, true)) {
-    $where[] = "action = ?";
+    $where[] = "a.action = ?";
     $params[] = $filter;
 }
 
@@ -107,7 +86,8 @@ $page = max(1, (int)($_GET["page"] ?? 1));
 
 $countStmt = $pdo->prepare("
     SELECT COUNT(*)
-    FROM admin_activity
+    FROM admin_activity a
+    LEFT JOIN users u ON u.id = a.admin_id
     $whereSQL
 ");
 
@@ -128,10 +108,11 @@ $offset = ($page - 1) * $perPage;
 */
 
 $activityStmt = $pdo->prepare("
-    SELECT *
-    FROM admin_activity
+    SELECT a.*, u.name AS admin_name
+    FROM admin_activity a
+    LEFT JOIN users u ON u.id = a.admin_id
     $whereSQL
-    ORDER BY created_at DESC, id DESC
+    ORDER BY a.created_at DESC, a.id DESC
     LIMIT $perPage OFFSET $offset
 ");
 
@@ -232,32 +213,6 @@ function activity_badge($action) {
             background: #f5f6fa;
             font-family: Arial, sans-serif;
             color: #222;
-        }
-
-        /* Main Layout */
-
-        .admin-layout {
-            display: flex;
-            min-height: 100vh;
-            width: 100%;
-        }
-
-        .admin-sidebar {
-            width: 260px;
-            min-width: 260px;
-            height: 100vh;
-            position: fixed;
-            top: 0;
-            left: 0;
-            z-index: 1000;
-            overflow-y: auto;
-        }
-
-        .admin-main {
-            margin-left: 260px;
-            width: calc(100% - 260px);
-            min-width: 0;
-            min-height: 100vh;
         }
 
         .activity-container {
@@ -576,16 +531,6 @@ function activity_badge($action) {
         }
 
         @media(max-width: 768px) {
-            .admin-sidebar {
-                width: 220px;
-                min-width: 220px;
-            }
-
-            .admin-main {
-                margin-left: 220px;
-                width: calc(100% - 220px);
-            }
-
             .activity-container {
                 padding: 15px;
             }
@@ -618,6 +563,7 @@ function activity_badge($action) {
     <?php include "sidebar.php"; ?>
 
     <main class="admin-main">
+        <?php include "header.php"; ?>
 
         <div class="activity-container">
 

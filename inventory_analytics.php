@@ -27,10 +27,10 @@ function inventory_report(PDO $pdo, ?int $productId = null, ?int $supplierId = n
     $where = implode(' AND ', $filters);
     $stmt = $pdo->prepare("
         SELECT p.id, p.name, p.stock, p.price, p.discount_percentage, p.created_at,
-               COALESCE(demand.units, 0) AS units
+               COALESCE(demand.units, 0) AS units, COALESCE(demand.revenue, 0) AS revenue
         FROM products p
         LEFT JOIN (
-            SELECT i.product_id, SUM(i.quantity) AS units
+            SELECT i.product_id, SUM(i.quantity) AS units, SUM(i.subtotal) AS revenue
             FROM order_items i
             JOIN orders o ON o.id = i.order_id
             WHERE o.status = 'delivered' AND o.created_at >= ? AND o.created_at < ?
@@ -40,7 +40,17 @@ function inventory_report(PDO $pdo, ?int $productId = null, ?int $supplierId = n
         ORDER BY p.stock ASC, p.name ASC
     ");
     $stmt->execute($params);
-    return $stmt->fetchAll();
+    $rows = $stmt->fetchAll();
+    if ($productId === null && $supplierId === null && ($_SESSION['role'] ?? '') === 'admin') {
+        $count = 0;
+        foreach ($rows as $row) {
+            if (!$row['stock'] || recommended_restock((int)$row['units'], (int)$row['stock'])) {
+                $count++;
+            }
+        }
+        $_SESSION['stock_alerts'] = ['count' => $count, 'expires' => time() + 30];
+    }
+    return $rows;
 }
 
 function recommended_restock(int $unitsSold, int $stock): int
@@ -82,4 +92,26 @@ function inventory_discount_suggestions(array $products): array
         $second['suggested_discount'] <=> $first['suggested_discount']
             ?: $second['stock'] <=> $first['stock']);
     return $suggestions;
+}
+
+
+// Assign the product that crosses a threshold to the class it started in.
+function demand_forecast(array $inventory): array
+{
+    usort($inventory, static fn($a, $b) =>
+        $b['revenue'] <=> $a['revenue'] ?: $a['id'] <=> $b['id']);
+    $total = array_sum(array_column($inventory, 'revenue'));
+    $running = 0;
+    $rows = [];
+    foreach ($inventory as $product) {
+        $sales = (float)$product['revenue'];
+        $class = $sales <= 0 ? 'C' : ($running < $total * 0.80 ? 'A' : ($running < $total * 0.95 ? 'B' : 'C'));
+        $running += $sales;
+        $rows[] = [
+            $product['name'], $class, (int)$product['stock'], (int)$product['units'],
+            $sales, round($product['units'] * 7 / DEMAND_DAYS, 2),
+            round($sales * 7 / DEMAND_DAYS, 2)
+        ];
+    }
+    return $rows;
 }

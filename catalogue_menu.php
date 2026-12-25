@@ -4,6 +4,10 @@ require_once __DIR__ . '/store_categories.php';
 
 function catalogue_menu(PDO $pdo): array
 {
+    // Only category links are cached. Prices, stock and cart data stay live.
+    $cached = $_SESSION['catalogue_menu'] ?? null;
+    if ($cached && $cached['expires'] > time()) return $cached['items'];
+
     $rows = $pdo->query("
         SELECT c.name AS category, p.name, p.brand, p.description
         FROM categories c
@@ -106,6 +110,7 @@ function catalogue_menu(PDO $pdo): array
         $navigation[] = ['label' => $category, 'query' => ['category' => $category], 'children' => $children];
     }
 
+    $_SESSION['catalogue_menu'] = ['expires' => time() + 60, 'items' => $navigation];
     return $navigation;
 }
 

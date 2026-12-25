@@ -4,3 +4,16 @@
 
 # Enable the eSewa test gateway for this local store.
 SetEnv STORE_ESEWA_SANDBOX 1
+
+RewriteEngine On
+RewriteRule ^vendor(/|$) - [F,L]
+
+AddType image/webp .webp
+<IfModule mod_headers.c>
+    <FilesMatch "\.(webp|jpg|jpeg|png|svg|woff2)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "public, max-age=3600"
+    </FilesMatch>
+</IfModule>

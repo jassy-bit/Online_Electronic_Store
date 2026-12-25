@@ -26,10 +26,12 @@ $navSearch = htmlspecialchars((string)filter_input(INPUT_GET, 'search'), ENT_QUO
     <div class="ed-container ed-header-inner">
         <a href="index.php" class="ed-logo" aria-label="ElectroDeals home">Electro<span>Deals</span></a>
         <form action="products.php" method="get" class="ed-search-form" role="search">
-            <input type="search" name="search" aria-label="Search products" placeholder="Search electronics" value="<?= $navSearch ?>">
+            <input type="search" name="search" autocomplete="off" aria-controls="ed-suggestions" aria-label="Search products" placeholder="Search electronics" value="<?= $navSearch ?>">
             <button type="submit" aria-label="Search">&#8981;</button>
+            <div id="ed-suggestions" hidden></div>
         </form>
-        <div class="ed-header-right">
+        <div class="ed-header-right" style="flex-wrap:wrap">
+            <a href="saved.php">Wishlist</a>
             <?php if ($navRole): ?>
                 <?php if ($navRole === 'customer'): ?>
                     <a href="my_orders.php">My Orders</a>
@@ -70,5 +72,6 @@ $navSearch = htmlspecialchars((string)filter_input(INPUT_GET, 'search'), ENT_QUO
     <?php endif; ?>
 </header>
 <div id="edToast" class="ed-toast" role="status" aria-live="polite"></div>
+<script src="suggestions.js" defer></script>
 <script src="shop.js" defer></script>
 <script src="catalogue_menu.js" defer></script>

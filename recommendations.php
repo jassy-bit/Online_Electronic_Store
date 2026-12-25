@@ -86,3 +86,25 @@ function customer_recommendations(PDO $pdo, int $customerId, array $excludedIds)
     $stmt->execute([$customerId, $customerId, ...$excludedIds, $customerId]);
     return $stmt->fetchAll();
 }
+
+function recently_viewed(PDO $pdo): array
+{
+    $select = "SELECT p.id, p.name, p.price, p.discount_percentage, p.stock, p.image, c.name AS category_name
+               FROM products p JOIN categories c ON c.id=p.category_id";
+    $active = "p.status='active' AND c.status='active'";
+    if (isset($_SESSION['user_id'])) {
+        if (($_SESSION['role'] ?? '') !== 'customer') return [];
+        $stmt = $pdo->prepare("$select JOIN (
+            SELECT product_id, MAX(id) AS last_view FROM product_views
+            WHERE customer_id=? AND viewed_at >= NOW() - INTERVAL 30 DAY GROUP BY product_id
+        ) v ON v.product_id=p.id WHERE $active ORDER BY v.last_view DESC LIMIT 4");
+        $stmt->execute([$_SESSION['user_id']]);
+    } else {
+        $ids = $_SESSION['recent_products'] ?? [];
+        if (!$ids) return [];
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $pdo->prepare("$select WHERE $active AND p.id IN ($marks) ORDER BY FIELD(p.id,$marks)");
+        $stmt->execute(array_merge($ids, $ids));
+    }
+    return $stmt->fetchAll();
+}

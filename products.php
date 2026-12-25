@@ -1,6 +1,9 @@
 <?php
 
 require_once "auth.php";
+if (function_exists('ob_gzhandler') && !ini_get('zlib.output_compression')) {
+    ob_start('ob_gzhandler');
+}
 require_once "database.php";
 require_once "shop_functions.php";
 require_once "store_categories.php";

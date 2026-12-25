@@ -46,7 +46,7 @@ $stmt = $pdo->prepare("
         transaction_code,
         phone,
         status,
-        created_at
+        updated_at, created_at
     FROM orders
     WHERE id = :order_id
       AND customer_id = :customer_id
@@ -110,6 +110,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
         }
         http_response_code(409);
     }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'request_return') {
+    check_csrf();
+    require_once 'return_functions.php';
+    try {
+        $pdo->beginTransaction();
+        request_return($pdo, $orderId, $uid, (string)filter_input(INPUT_POST, 'reason'),
+            filter_input(INPUT_POST, 'selected', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY) ?: [],
+            filter_input(INPUT_POST, 'qty', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY) ?: [],
+            (string)filter_input(INPUT_POST, 'request_key'));
+        $pdo->commit();
+        header("Location: order_details.php?order_id=$orderId#return", true, 303);
+        exit;
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $returnError = $error instanceof DomainException ? $error->getMessage() : 'Unable to request a return. Try again.';
+    }
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     $reviewProductId = filter_input(INPUT_POST, 'product_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
@@ -168,6 +184,10 @@ $shownReviewProducts = [];
 
 foreach ($items as $item) {
     $itemSubtotal += (float)$item["subtotal"];
+}
+if (isset($_GET["invoice"]) && $order["payment_status"] === "paid" && $order["status"] !== "cancelled") {
+    require __DIR__ . "/invoice.php";
+    exit;
 }
 
 
@@ -254,6 +274,54 @@ foreach ($items as $item) {
                     <?php if ($key === $order['status']) $reached = false; ?>
                 <?php endforeach; ?>
             </ol>
+            <?php
+            $nextStep = match ($order['status']) {
+                'pending' => $order['payment_method'] === 'esewa' && $order['payment_status'] !== 'paid'
+                    ? 'Complete your eSewa payment to continue.' : 'Awaiting order confirmation.',
+                'confirmed' => 'Your order is confirmed. Preparation is next.',
+                'processing' => 'Your order is being prepared for shipping.',
+                'shipped' => 'Your order is on its way.',
+                'delivered' => 'Delivery complete. You can review your purchases below.',
+                default => ''
+            };
+            ?>
+            <p><?= e($nextStep) ?></p>
+        <?php endif; ?>
+        <p><?= $order['status'] === 'cancelled' ? 'Order cancelled' : 'Order last updated' ?> &middot; <?= e($order['updated_at']) ?></p>
+        <?php if ($order['payment_status'] === 'paid' && $order['status'] !== 'cancelled'): ?>
+            <a id="invoice-download" class="back-orders-btn" href="order_details.php?order_id=<?= (int)$orderId ?>&amp;invoice=1">Download PDF invoice</a>
+            <span id="invoice-status" role="status"></span>
+            <script>
+            document.getElementById('invoice-download').addEventListener('click', async function (event) {
+                event.preventDefault();
+                if (this.hasAttribute('aria-busy')) return;
+                const status = document.getElementById('invoice-status');
+                this.setAttribute('aria-busy', 'true');
+                status.textContent = 'Preparing invoice…';
+                try {
+                    const url = new URL(this.href);
+                    url.searchParams.set('invoice', 'browser');
+                    const response = await fetch(url, { cache: 'no-store' });
+                    if (!response.ok || response.redirected) throw new Error();
+                    const data = await response.json();
+                    const binary = atob(data.pdf);
+                    if (!binary.startsWith('%PDF-')) throw new Error();
+                    const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+                    link.download = 'ElectroDeals-<?= (int)$orderId ?>.pdf';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+                    status.textContent = '';
+                } catch {
+                    status.textContent = 'Unable to download. Refresh the page and try again.';
+                } finally {
+                    this.removeAttribute('aria-busy');
+                }
+            });
+            </script>
         <?php endif; ?>
         <?php if (can_cancel_cod_order($order)): ?>
             <form method="post" class="cancel-order">
@@ -289,6 +357,8 @@ foreach ($items as $item) {
         </div>
 
     </section>
+
+    <?php require 'return_panel.php'; ?>
 
     <!-- Purchased products -->
     <section class="order-products" id="purchased-products">

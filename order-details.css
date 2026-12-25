@@ -474,3 +474,13 @@ body {
 .cancel-order button {
     cursor: pointer;
 }
+
+.return-record,.return-picker{margin-top:16px;line-height:1.6;overflow-wrap:anywhere}
+.return-record{padding:14px;background:#fff6ed;border-radius:10px}
+.return-picker summary{cursor:pointer;color:#a84000;font-weight:700}
+.return-line{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #ddd;padding:12px 0}
+.return-line small{display:block;font-weight:400}
+.return-line input{accent-color:#e56600}
+.return-line input[type=number]{width:72px;padding:8px;border:1px solid #ccc;border-radius:6px}
+.return-picker output{display:block;color:#a84000;font-weight:700;margin:14px 0}
+.return-picker button:disabled{opacity:.55;cursor:default}

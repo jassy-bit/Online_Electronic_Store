@@ -136,3 +136,47 @@ SET p.image = CONCAT('Images/products/', matched.model, '.jpg');
 
 -- Allow raw lexicon totals above 99. Run php rescore_reviews.php after upgrading.
 ALTER TABLE reviews MODIFY sentiment_score DECIMAL(10,4) DEFAULT NULL;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+    user_id INT UNSIGNED PRIMARY KEY,
+    code_hash CHAR(64) UNIQUE,
+    issued TIMESTAMP NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX IF NOT EXISTS idx_views_customer_date_product ON product_views(customer_id, viewed_at, product_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status_date ON orders(status, created_at);
+
+CREATE TABLE IF NOT EXISTS order_returns (
+    order_id INT UNSIGNED PRIMARY KEY,
+    reason VARCHAR(600) NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    status ENUM('requested','approved','rejected','received','refunded') NOT NULL DEFAULT 'requested',
+    decision_note VARCHAR(500) DEFAULT NULL,
+    refund_reference VARCHAR(120) UNIQUE,
+    restocked TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id)
+) ENGINE=InnoDB;
+
+-- Give each request its own key and keep previous full-order requests.
+SET @return_upgrade = IF(EXISTS(SELECT 1 FROM information_schema.columns
+ WHERE table_schema=DATABASE() AND table_name='order_returns' AND column_name='id'),
+ 'SELECT 1', 'ALTER TABLE order_returns ADD INDEX idx_return_order(order_id), DROP PRIMARY KEY, ADD id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY FIRST, ADD request_key CHAR(32) UNIQUE');
+PREPARE upgrade_returns FROM @return_upgrade;
+EXECUTE upgrade_returns;
+DEALLOCATE PREPARE upgrade_returns;
+
+CREATE TABLE IF NOT EXISTS return_items (
+    return_id INT UNSIGNED NOT NULL,
+    order_item_id INT UNSIGNED NOT NULL,
+    quantity INT UNSIGNED NOT NULL CHECK (quantity > 0),
+    PRIMARY KEY (return_id, order_item_id),
+    FOREIGN KEY (return_id) REFERENCES order_returns(id),
+    FOREIGN KEY (order_item_id) REFERENCES order_items(id)
+) ENGINE=InnoDB;
+
+INSERT INTO return_items(return_id, order_item_id, quantity)
+SELECT r.id, i.id, i.quantity FROM order_returns r JOIN order_items i ON i.order_id=r.order_id
+WHERE r.request_key IS NULL AND NOT EXISTS (SELECT 1 FROM return_items t WHERE t.return_id=r.id);

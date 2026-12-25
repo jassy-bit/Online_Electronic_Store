@@ -3,6 +3,9 @@
    products_details.php  -  Single product page
    ========================================================= */
 require_once "auth.php";
+if (function_exists('ob_gzhandler') && !ini_get('zlib.output_compression')) {
+    ob_start('ob_gzhandler');
+}
 require_once "database.php";
 require_once "shop_functions.php";
 require_once "recommendations.php";
@@ -29,7 +32,11 @@ try {
 
     /* approved reviews */
     $st = $pdo->prepare("
-        SELECT r.rating, r.review_text, r.created_at, u.name
+        SELECT r.rating, r.review_text, r.created_at, u.name,
+               EXISTS(SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id
+                      WHERE o.customer_id=r.customer_id AND i.product_id=r.product_id
+                      AND o.status='delivered' AND o.payment_status='paid'
+                      AND o.created_at<=r.created_at) AS verified
         FROM reviews r JOIN users u ON u.id = r.customer_id
         WHERE r.product_id = :id AND r.status = 'approved' AND r.rating BETWEEN 1 AND 5
         ORDER BY r.created_at DESC, r.id DESC LIMIT 20
@@ -57,6 +64,9 @@ try {
 
     $recommendedProducts = product_recommendations($pdo, (int)$product['id'], (int)$product['category_id']);
 
+    if (!isset($_SESSION['user_id'])) {
+        $_SESSION['recent_products'] = array_slice(array_unique(array_merge([$id], $_SESSION['recent_products'] ?? [])), 0, 4);
+    }
     /* record the view (ignore failures) */
     try {
         $pdo->prepare("INSERT INTO product_views (customer_id, product_id) VALUES (:u, :p)")
@@ -116,6 +126,39 @@ $flash = $_SESSION["flash"] ?? null; unset($_SESSION["flash"]);
                 <?php render_product_image($product, $samplePhoto ? "Illustrative product photo" : $product["name"], false); ?>
             </div>
             <?php if ($samplePhoto): ?><figcaption>Illustrative photo</figcaption><?php endif; ?>
+            <?php if (product_image($product)): ?>
+                <button type="button" class="zoom-open" aria-haspopup="dialog">Zoom image</button>
+                <dialog id="product-zoom" aria-label="Product image">
+                    <form method="dialog">
+                        <button type="button" id="zoom-toggle">Zoom in</button>
+                        <button autofocus>Close</button>
+                    </form>
+                    <div class="zoom-scroll"></div>
+                </dialog>
+                <script>
+                (() => {
+                    const dialog = document.getElementById('product-zoom');
+                    const open = dialog.previousElementSibling;
+                    const original = open.closest('figure').querySelector('.stage img');
+                    const toggle = document.getElementById('zoom-toggle');
+                    const panel = dialog.querySelector('.zoom-scroll');
+                    function zoom(active) {
+                        panel.classList.toggle('magnified', active);
+                        toggle.textContent = active ? 'Fit image' : 'Zoom in';
+                        panel.scrollLeft = (panel.scrollWidth - panel.clientWidth) / 2;
+                        panel.scrollTop = (panel.scrollHeight - panel.clientHeight) / 2;
+                    }
+                    function show() {
+                        if (!panel.firstChild) panel.append(original.cloneNode());
+                        dialog.showModal();
+                        zoom(true);
+                    }
+                    open.onclick = original.onclick = show;
+                    toggle.onclick = panel.onclick = () => zoom(!panel.classList.contains('magnified'));
+                    dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+                })();
+                </script>
+            <?php endif; ?>
         </figure>
 
         <aside class="pd-info">
@@ -153,7 +196,7 @@ $flash = $_SESSION["flash"] ?? null; unset($_SESSION["flash"]);
                 <div class="buy-row">
                     <button class="btn btn-blue" <?= $stock <= 0 ? "disabled" : "" ?>>🛒 Add to cart</button>
                     <button class="btn btn-blue-soft" type="submit" name="buy_now" value="1" <?= $stock <= 0 ? "disabled" : "" ?>>Buy now</button>
-                    <button class="wish" type="button" id="wish" aria-label="Wishlist">♡</button>
+                    <button class="wish" type="button" id="wish" data-save="ed_wish" data-product="<?= (int)$product['id'] ?>" aria-label="Wishlist">♡</button>
                 </div>
             </form>
 
@@ -201,7 +244,8 @@ $flash = $_SESSION["flash"] ?? null; unset($_SESSION["flash"]);
                         <span class="stars"><?= stars($r["rating"]) ?></span>
                         <b style="margin-left:8px"><?= e($r["name"]) ?></b>
                         <small style="color:var(--muted);margin-left:6px"><?= e(date("M j, Y", strtotime($r["created_at"]))) ?></small>
-                        <p style="margin:6px 0 0;overflow-wrap:anywhere"><?= nl2br(e($r["review_text"])) ?></p>
+                        <?php if ($r['verified']): ?><strong style="color:#087354">&#10003; Verified purchase</strong><?php endif; ?>
+                    <p style="margin:6px 0 0;overflow-wrap:anywhere"><?= nl2br(e($r["review_text"])) ?></p>
                     </div>
                 <?php endforeach; else: ?>
                     <p style="color:var(--muted)">No reviews yet.</p>
@@ -252,15 +296,7 @@ document.querySelectorAll('.tabs button').forEach(function(b){
       q.value=Math.min(Math.max(v,+q.min),+q.max);};
   });
 })();
-/* wishlist (this browser only) */
-(function(){
-  var id='<?= (int)$product["id"] ?>',KEY='ed_wish',list=[],w=document.getElementById('wish');
-  try{list=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
-  function paint(){var on=list.indexOf(id)>-1;w.classList.toggle('on',on);w.textContent=on?'♥':'♡'}
-  paint();
-  w.onclick=function(){var i=list.indexOf(id);if(i>-1)list.splice(i,1);else list.push(id);
-    try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}paint();};
-})();
 </script>
+<script src="saved.js"></script>
 </body>
 </html>

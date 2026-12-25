@@ -5,6 +5,9 @@
    and every card opens products_details.php?id=...
 ========================================================= */
 require_once "auth.php";
+if (function_exists('ob_gzhandler') && !ini_get('zlib.output_compression')) {
+    ob_start('ob_gzhandler');
+}
 require_once "database.php";
 require_once "shop_functions.php";
 require_once "recommendations.php";
@@ -14,7 +17,7 @@ function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
 }
  
-$newlyLaunched = $popularProducts = $personalRecommendations = [];
+$recent = $newlyLaunched = $popularProducts = $personalRecommendations = [];
 try {
     /* newest products */
     $newlyLaunched = $pdo->query("
@@ -48,6 +51,7 @@ try {
         $displayedIds = array_merge($newIds, array_column($popularProducts, 'id'));
         $personalRecommendations = customer_recommendations($pdo, (int)$_SESSION['user_id'], $displayedIds);
     }
+    $recent = recently_viewed($pdo);
 } catch (PDOException $ex) {
     /* leave the lists empty; page still renders */
 }
@@ -117,26 +121,26 @@ $flash = $_SESSION["flash"] ?? null; unset($_SESSION["flash"]);
     <div class="banner-wrapper">
         <section class="banner" id="banner" aria-label="Featured categories">
             <a class="banner-slide active" href="products.php?category=Laptops" aria-label="Shop laptops">
-                <img src="Images/laptop.jpg" alt="">
+                <img src="<?= e(storefront_image('Images/laptop.jpg')) ?>" alt="">
             </a>
             <a class="banner-slide banner-feature banner-product" href="products.php?category=Mobile">
                 <div class="banner-copy">
                     <h2>Mobile Phones</h2>
                 </div>
-                <img src="Images/products/s24u.jpg" alt="">
+                <img src="<?= e(storefront_image('Images/products/s24u.jpg')) ?>" alt="">
             </a>
             <a class="banner-slide banner-feature banner-product" href="products.php?category=Gaming">
                 <div class="banner-copy">
                     <h2>Gaming</h2>
                 </div>
-                <img src="Images/products/ps5slim.jpg" alt="">
+                <img src="<?= e(storefront_image('Images/products/ps5slim.jpg')) ?>" alt="">
             </a>
             <a class="banner-slide banner-feature" href="products.php?category=Home+Appliances">
                 <div class="banner-copy">
                     <h2>Home Appliances</h2>
                     <span>Shop kitchen essentials</span>
                 </div>
-                <img src="Images/home-appliances-banner.png" alt="">
+                <img src="<?= e(storefront_image('Images/home-appliances-banner.png')) ?>" alt="">
             </a>
             <button type="button" class="banner-arrow banner-prev" id="bannerPrev" aria-label="Previous banner">&#10094;</button>
             <button type="button" class="banner-arrow banner-next" id="bannerNext" aria-label="Next banner">&#10095;</button>
@@ -164,7 +168,7 @@ $flash = $_SESSION["flash"] ?? null; unset($_SESSION["flash"]);
                 </div>
             </div>
             <a class="side-promo" href="products.php">
-                <img src="Images/side-promo.jpg" alt="Shop new electronics" loading="lazy">
+                <img src="<?= e(storefront_image('Images/side-promo.jpg')) ?>" alt="Shop new electronics" loading="lazy">
             </a>
         </div>
     </section>
@@ -174,7 +178,7 @@ $flash = $_SESSION["flash"] ?? null; unset($_SESSION["flash"]);
         <div class="category-grid">
             <?php foreach (STORE_CATEGORY_IMAGES as $name => $img): ?>
                 <a href="products.php?category=<?= urlencode($name) ?>" class="category-card">
-                    <div class="category-image"><img src="Images/<?= e($img) ?>" alt="" loading="lazy"></div>
+                    <div class="category-image"><img src="<?= e(storefront_image('Images/' . $img)) ?>" alt="" loading="lazy"></div>
                     <h3><?= e($name) ?></h3>
                 </a>
             <?php endforeach; ?>
@@ -203,6 +207,14 @@ $flash = $_SESSION["flash"] ?? null; unset($_SESSION["flash"]);
             </div>
             <div class="product-grid">
                 <?php foreach ($personalRecommendations as $product) { product_card($product, $product['units'] ? 'From past orders' : 'Based on views'); } ?>
+            </div>
+        </section>
+    <?php endif; ?>
+    <?php if ($recent): ?>
+        <section class="product-section-full">
+            <div class="product-section-header"><h2>Recently viewed</h2></div>
+            <div class="product-grid">
+                <?php foreach ($recent as $product) product_card($product); ?>
             </div>
         </section>
     <?php endif; ?>

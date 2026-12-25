@@ -80,12 +80,22 @@ function record_order_sales(PDO $pdo, int $orderId): void
     $stmt->execute([$orderId]);
 }
 
+function storefront_image(string $path): string
+{
+    $file = __DIR__ . '/' . $path;
+    if (str_starts_with($path, 'Images/') && is_file($file . '.webp')
+        && is_file($file) && filemtime($file . '.webp') >= filemtime($file)) {
+        return $path . '.webp';
+    }
+    return $path;
+}
+
 function product_image(array $product): ?string
 {
     $image = (string)($product['image'] ?? '');
     if (preg_match('~^(Images|uploads)/[a-zA-Z0-9_./-]+$~i', $image)
         && !str_contains($image, '..') && is_file(__DIR__ . '/' . $image)) {
-        return $image;
+        return storefront_image($image);
     }
     return null;
 }

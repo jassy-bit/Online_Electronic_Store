@@ -14,6 +14,7 @@ $adminNavigation = [
     ],
     'Sales' => [
         'orders.php' => ['Orders', '&#9636;'],
+        'returns.php' => ['Returns & Refunds', '&#8617;'],
         'sales.php' => ['Sales', '&#9637;'],
         'reviews.php' => ['Reviews', '&#9734;'],
     ],

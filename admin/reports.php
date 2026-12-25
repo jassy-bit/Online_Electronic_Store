@@ -43,6 +43,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $inventory = inventory_report($pdo);
+$forecast = demand_forecast($inventory);
+$columns = ['Product', 'ABC', 'Stock', 'Units (30d)', 'Sales (Rs., 30d)', 'Units (next 7d)', 'Sales (Rs., next 7d)'];
+if (isset($_GET['export'])) {
+    require __DIR__ . '/forecast_export.php';
+    exit;
+}
 $customers = customer_purchase_analysis($pdo);
 $trendSource = ($_GET['source'] ?? '') === 'live' ? 'live' : 'all';
 $trend = sales_trend($pdo, null, $trendSource);
@@ -493,6 +499,7 @@ $salesData = array_values($monthlySales);
     <nav class="report-jumps" aria-label="Report sections">
         <a href="sales.php">Sales by date</a>
         <a href="#trend">Sales trend</a>
+        <a href="#forecast">Sales forecast</a>
         <a href="#inventory">Inventory</a>
         <a href="#discounts">Discounts</a>
         <a href="#customer-purchases">Customer purchases</a>
@@ -630,6 +637,18 @@ $salesData = array_values($monthlySales);
 
     <?php require "trend_panel.php"; ?>
 
+    <section class="report-box section-gap" id="forecast">
+        <h3>Sales forecast &amp; ABC inventory</h3>
+        <p>Next 7 days from the 30-day moving average, including today and days without sales. Gross product sales count delivered orders by order date, before refunds and excluding shipping. Includes demo sales.</p>
+        <p>Products are ranked by sales value. A covers the first 80%, B the next 15% and C the remainder, including zero sales. Each crossing product stays in its starting group.</p>
+        <p><strong>Projected sales for the next week &nbsp; Rs. <?= number_format(array_sum(array_column($forecast, 6)), 2) ?></strong></p>
+        <p><a class="forecast-download" href="?export=xlsx">Download Excel</a>
+           <a class="forecast-download" href="?export=pdf">Download PDF</a></p>
+        <span id="forecast-status" role="status"></span>
+        <script src="forecast_download.js" defer></script>
+        <style>.forecast-download{display:inline-block;padding:10px 16px;background:#a74200;color:white!important;border-radius:8px;margin:6px 5px 6px 0;text-decoration:none}</style>
+        <?php require __DIR__ . '/forecast_table.php'; ?>
+    </section>
     <section class="report-box section-gap" id="inventory">
         <h3>Inventory &amp; reorder decisions</h3>
         <p>The estimate uses units in delivered orders placed in the last 30 calendar days. The reorder point covers seven days of estimated demand plus two spare units. Suggested order quantities bring stock to 14 days of demand plus the same buffer.</p>
